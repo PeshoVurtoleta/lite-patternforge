@@ -1,0 +1,107 @@
+# @zakkster/lite-patternforge
+
+Zero-GC seamless-repeat pattern kernel for JavaScript. Grid, halfdrop,
+brick, mirror, and deterministic scatter layouts. Motif seam-blend
+pre-processor, seamless-score audit. Single-file ESM, zero dependencies,
+RGBA-LE Uint32 pixel convention matching Canvas ImageData.
+
+## Install
+
+npm install @zakkster/lite-patternforge
+
+## Usage
+
+import { tileMotif, LAYOUTS } from "@zakkster/lite-patternforge";
+
+const output = new ImageData(motif.width * 4, motif.height * 4);
+tileMotif(motif, {
+  tilesX: 4,
+  tilesY: 4,
+  layout: LAYOUTS.HALFDROP,
+  offsetFrac: 0.5
+}, output);
+
+## API
+
+### Layout kernels (flat-array primitives, zero-alloc hot path)
+
+- tileMotifU32(motifU32, motifW, motifH, outU32, tilesX, tilesY)
+  Grid layout: straight repeat.
+
+- tileMotifHalfdropU32(motifU32, motifW, motifH, outU32, tilesX, tilesY, offsetFrac?)
+  Halfdrop: alternating tile columns offset vertically by motifH * offsetFrac.
+  offsetFrac defaults to 0.5, wraps modulo 1.
+
+- tileMotifBrickU32(motifU32, motifW, motifH, outU32, tilesX, tilesY, offsetFrac?)
+  Brick: alternating tile row-bands offset horizontally by motifW * offsetFrac.
+  Shifts right with wrap-around.
+
+- tileMotifMirrorXU32(motifU32, motifW, motifH, outU32, tilesX, tilesY)
+  Mirror-X: alternating tile columns are H-flipped. Book-match.
+
+- tileMotifMirrorYU32(motifU32, motifW, motifH, outU32, tilesX, tilesY)
+  Mirror-Y: alternating tile row-bands are V-flipped.
+
+- tileMotifMirrorXYU32(motifU32, motifW, motifH, outU32, tilesX, tilesY)
+  Mirror-XY: kaleidoscopic 2x2 book-match. Both seams invisible.
+
+- tileMotifScatterU32(motifU32, motifW, motifH, outU32, tilesX, tilesY, opts?)
+  Deterministic random-scatter with per-tile rotation from opts.rotations
+  x optional flipH x optional flipV, seeded PRNG.
+  opts: { rotations?: (0|90|180|270)[], flipH?: boolean, flipV?: boolean, seed?: number }
+  Default rotations: [0, 180]. Rotations 90/270 require square motif.
+
+### ImageData wrapper
+
+- tileMotif(motif, opts, out)
+  Dispatches on opts.layout. Output dimensions must equal
+  (motif.width * tilesX, motif.height * tilesY) exactly; throws otherwise.
+  opts: {
+    tilesX?: number,           // default 1
+    tilesY?: number,           // default 1
+    layout?: PatternLayout,    // default 'grid'
+    offsetFrac?: number,       // halfdrop/brick, default 0.5
+    rotations?: number[],      // scatter
+    flipH?: boolean,           // scatter
+    flipV?: boolean,           // scatter
+    seed?: number              // scatter
+  }
+
+### Motif pre-processor
+
+- makeMotifSeamlessU32(inU32, motifW, motifH, outU32, bandFrac?)
+  Cross-blend opposing edges so the motif grid-tiles without visible seams.
+  bandFrac in (0, 0.5], default 0.1.
+
+### Audit
+
+- seamlessScore(motifU32, motifW, motifH): { horizontal, vertical, overall }
+  RMS RGB discontinuity across seams. Each score in [0, 1] where lower is
+  better. Thresholds: < 0.02 imperceptible; 0.02-0.05 close inspection;
+  0.05-0.15 obvious; > 0.15 disruptive.
+
+### Constants
+
+- LAYOUTS: frozen enum
+  { GRID: 'grid', HALFDROP: 'halfdrop', BRICK: 'brick',
+    MIRROR_X: 'mirror-x', MIRROR_Y: 'mirror-y', MIRROR_XY: 'mirror-xy',
+    SCATTER: 'scatter' }
+
+## Pixel convention
+
+All U32 buffers use RGBA-LE (little-endian): pixel value is
+(alpha << 24) | (blue << 16) | (green << 8) | red. Byte-identical to Canvas
+ImageData.data on little-endian machines (all major browsers, Node) and to
+the output of @zakkster/lite-color-engine/remap. Direct-blit compatible.
+
+## Composability
+
+Composes with the @zakkster ecosystem via zero-copy typed-array pipelines:
+- lite-hueforge: extract palette, generate CVD-safe colorway variants
+- lite-color-engine/remap: recolor a tiled pattern
+- lite-gradient-studio: seamless mesh backgrounds
+- lite-signal: drive real-time preview scrubbing reactively
+
+## License
+
+MIT (c) Zahary Shinikchiev

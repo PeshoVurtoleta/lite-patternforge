@@ -1,0 +1,3086 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>lite-patternforge · motif studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap"
+          rel="stylesheet">
+    <script type="importmap">
+    {
+      "imports": {
+        "@zakkster/lite-signal":              "https://esm.sh/@zakkster/lite-signal@1.3.0",
+        "@zakkster/lite-hueforge":            "https://esm.sh/@zakkster/lite-hueforge@1.3.1",
+        "@zakkster/lite-color-engine":        "https://esm.sh/@zakkster/lite-color-engine@1.1.0",
+        "@zakkster/lite-color-engine/remap":  "https://esm.sh/@zakkster/lite-color-engine@1.1.0/src/Remap.js",
+        "@zakkster/lite-patternforge":        "../Patternforge.js"
+      }
+    }
+    </script>
+    <style>
+        /* ─── Reset + tokens ─────────────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; }
+
+        :root {
+            --bg-0: #07090d;
+            --bg-1: #0d1117;
+            --bg-2: #131922;
+            --bg-3: #1a2230;
+            --line: rgba(255, 255, 255, 0.06);
+            --line-strong: rgba(255, 255, 255, 0.14);
+            --text: #d8d6d2;
+            --text-dim: #8b8d94;
+            --text-faint: #555960;
+            --green: #5fe39f;
+            --green-dim: #2b7a52;
+            --cyan: #7dd3fc;
+            --amber: #f5b942;
+            --magenta: #e879a8;
+            --red: #f87171;
+            --glow-green: 0 0 12px rgba(95, 227, 159, 0.6), 0 0 30px rgba(95, 227, 159, 0.25);
+            --glow-magenta: 0 0 12px rgba(232, 121, 168, 0.5);
+            --glow-amber: 0 0 12px rgba(245, 185, 66, 0.6), 0 0 30px rgba(245, 185, 66, 0.2);
+        }
+
+        html, body { height: 100%; margin: 0; }
+
+        body {
+            font-family: 'JetBrains Mono', ui-monospace, monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            color: var(--text);
+            background: var(--bg-0);
+            overflow: hidden;
+            font-feature-settings: "ss01", "ss02", "cv02", "cv11", "tnum";
+        }
+
+        /* CRT ambient glow */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                radial-gradient(circle at 20% 0%, rgba(95, 227, 159, 0.04) 0%, transparent 40%),
+                radial-gradient(circle at 80% 100%, rgba(125, 211, 252, 0.03) 0%, transparent 50%);
+            z-index: 0;
+        }
+
+        /* Scanlines */
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent 0px,
+                transparent 2px,
+                rgba(255, 255, 255, 0.012) 2px,
+                rgba(255, 255, 255, 0.012) 3px
+            );
+            z-index: 1;
+        }
+
+        #app {
+            position: relative;
+            z-index: 2;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ─── Header ─────────────────────────────────────────────────── */
+        header.top {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            padding: 14px 24px;
+            border-bottom: 1px solid var(--line);
+            background: linear-gradient(to bottom, var(--bg-1), var(--bg-0));
+            flex-shrink: 0;
+        }
+
+        .brand {
+            display: flex;
+            align-items: baseline;
+            gap: 12px;
+            font-family: 'Space Mono', 'JetBrains Mono', monospace;
+        }
+
+        .brand .mark {
+            color: var(--green);
+            font-weight: 700;
+            font-size: 16px;
+            letter-spacing: -0.02em;
+            text-shadow: var(--glow-green);
+        }
+
+        .brand .pkg {
+            color: var(--text);
+            font-weight: 700;
+            font-size: 15px;
+            letter-spacing: -0.01em;
+        }
+
+        .brand .ver { color: var(--text-faint); font-size: 11px; }
+
+        .tagline {
+            color: var(--text-dim);
+            font-size: 11px;
+            margin-left: auto;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .tagline .dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: var(--glow-green);
+            margin-right: 6px;
+            animation: pulse 2s infinite ease-in-out;
+            vertical-align: 1px;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50%      { opacity: 0.35; }
+        }
+
+        /* ─── Tab nav ────────────────────────────────────────────────── */
+        nav.tabs {
+            display: flex;
+            background: var(--bg-1);
+            border-bottom: 1px solid var(--line);
+            padding: 0 18px;
+            flex-shrink: 0;
+        }
+
+        nav.tabs button {
+            background: none;
+            border: 0;
+            color: var(--text-dim);
+            font-family: inherit;
+            font-size: 12px;
+            padding: 12px 18px;
+            cursor: pointer;
+            letter-spacing: 0.02em;
+            position: relative;
+            transition: color .15s;
+        }
+
+        nav.tabs button:hover { color: var(--text); }
+
+        nav.tabs button[aria-current="true"] { color: var(--green); }
+
+        nav.tabs button[aria-current="true"]::after {
+            content: "";
+            position: absolute;
+            left: 12px;
+            right: 12px;
+            bottom: -1px;
+            height: 2px;
+            background: var(--green);
+            box-shadow: var(--glow-green);
+        }
+
+        nav.tabs .scene-num {
+            color: var(--text-faint);
+            margin-right: 8px;
+            font-weight: 300;
+        }
+
+        /* ─── Scene container ────────────────────────────────────────── */
+        main {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            position: relative;
+        }
+
+        main::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.6);
+            z-index: 3;
+        }
+
+        .scene { flex: 1; display: none; min-height: 0; }
+        .scene[data-active] { display: flex; }
+
+        .stage {
+            flex: 1;
+            min-height: 0;
+            position: relative;
+            overflow: hidden;
+            background: var(--bg-0);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stage-canvas-wrap {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+        }
+
+        .stage-canvas-wrap canvas {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            border: 1px solid var(--line-strong);
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+            max-width: calc(100% - 200px);
+            max-height: calc(100% - 100px);
+            width: auto;
+            height: auto;
+        }
+
+        .panel {
+            width: 320px;
+            border-left: 1px solid var(--line);
+            background: var(--bg-1);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .panel .panel-head {
+            padding: 16px 20px 8px;
+            font-size: 10px;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--text-faint);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .panel section {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .panel section h3 {
+            margin: 0 0 12px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: var(--cyan);
+        }
+
+        /* ─── Inputs & buttons ───────────────────────────────────────── */
+        button.btn {
+            font-family: inherit;
+            font-size: 11px;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            background: var(--bg-3);
+            color: var(--text);
+            border: 1px solid var(--line-strong);
+            padding: 8px 14px;
+            cursor: pointer;
+            transition: all .12s;
+        }
+
+        button.btn:hover {
+            background: var(--bg-2);
+            border-color: var(--green-dim);
+            color: var(--green);
+        }
+
+        button.btn.primary {
+            background: var(--green-dim);
+            color: var(--bg-0);
+            border-color: var(--green);
+            font-weight: 700;
+        }
+
+        button.btn.primary:hover {
+            background: var(--green);
+            color: var(--bg-0);
+        }
+
+        button.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .btn-row {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .layout-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .layout-row button {
+            font-size: 10px;
+            padding: 8px 10px;
+            text-align: left;
+        }
+
+        .field { margin-bottom: 10px; }
+
+        .field label {
+            display: block;
+            font-size: 10px;
+            letter-spacing: 0.08em;
+            color: var(--text-faint);
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        .field input[type="range"] {
+            width: 100%;
+            accent-color: var(--green);
+        }
+
+        .field-value {
+            color: var(--green);
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .field.hidden { display: none; }
+
+        .chip-row {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+        }
+
+        .chip {
+            font-family: inherit;
+            font-size: 10px;
+            padding: 4px 8px;
+            background: var(--bg-3);
+            border: 1px solid var(--line-strong);
+            color: var(--text-dim);
+            cursor: pointer;
+            letter-spacing: 0.06em;
+        }
+
+        .chip[aria-pressed="true"] {
+            background: var(--green-dim);
+            color: var(--bg-0);
+            border-color: var(--green);
+            font-weight: 700;
+        }
+
+        .chip:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .checkbox-row {
+            display: flex;
+            gap: 12px;
+            font-size: 11px;
+            color: var(--text-dim);
+        }
+
+        .checkbox-row label {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+        }
+
+        .checkbox-row input[type="checkbox"] { accent-color: var(--green); }
+
+        /* ─── Metric tiles ───────────────────────────────────────────── */
+        .metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .metric {
+            background: var(--bg-2);
+            border: 1px solid var(--line);
+            padding: 8px 10px;
+        }
+
+        .metric .k {
+            font-size: 9px;
+            letter-spacing: 0.12em;
+            color: var(--text-faint);
+            text-transform: uppercase;
+        }
+
+        .metric .v {
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+            margin-top: 2px;
+        }
+
+        .metric .v.accent-green { color: var(--green); }
+        .metric .v.accent-cyan { color: var(--cyan); }
+        .metric .v.accent-amber { color: var(--amber); }
+        .metric .v.accent-magenta { color: var(--magenta); }
+
+        .metric .v small {
+            color: var(--text-dim);
+            font-weight: 400;
+            font-size: 11px;
+            margin-left: 3px;
+        }
+
+        /* ─── Stage overlays ─────────────────────────────────────────── */
+        .stage-overlay {
+            position: absolute;
+            pointer-events: none;
+            color: var(--text-dim);
+            font-size: 11px;
+            letter-spacing: 0.05em;
+            z-index: 2;
+        }
+
+        .stage-overlay.tl { top: 18px; left: 20px; }
+        .stage-overlay.tr { top: 18px; right: 20px; text-align: right; }
+        .stage-overlay.bl { bottom: 18px; left: 20px; }
+        .stage-overlay.br { bottom: 18px; right: 20px; text-align: right; }
+
+        .stage-overlay .big {
+            display: block;
+            color: var(--green);
+            font-size: 22px;
+            font-weight: 500;
+            font-variant-numeric: tabular-nums;
+            text-shadow: var(--glow-green);
+            letter-spacing: -0.01em;
+        }
+
+        .stage-overlay .big.accent-magenta {
+            color: var(--magenta);
+            text-shadow: var(--glow-magenta);
+        }
+
+        .stage-overlay .big.accent-amber {
+            color: var(--amber);
+            text-shadow: var(--glow-amber);
+        }
+
+        .stage-overlay .label {
+            display: block;
+            font-size: 9px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--text-faint);
+            margin-bottom: 2px;
+        }
+
+        .stage-overlay .thumb {
+            display: block;
+            margin-top: 8px;
+            border: 1px solid var(--line-strong);
+            image-rendering: pixelated;
+        }
+
+        .layout-legend {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .layout-legend .chip {
+            font-size: 9px;
+            padding: 3px 6px;
+            pointer-events: none;
+        }
+
+        .layout-legend .chip[aria-current="true"] {
+            color: var(--green);
+            border-color: var(--green);
+            box-shadow: 0 0 6px rgba(95, 227, 159, 0.4);
+        }
+
+        /* ─── Scene 02 · Seam Doctor ──────────────────────────────────── */
+        .doctor-stage {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px 40px;
+            gap: 14px;
+            position: relative;
+            overflow-y: auto;
+            min-height: 0;
+        }
+
+        .doctor-band {
+            display: grid;
+            grid-template-columns: 100px 1fr auto;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .doctor-band .band-label {
+            font-size: 10px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--text-faint);
+            text-align: right;
+            line-height: 1.4;
+        }
+
+        .doctor-band .band-label .band-title {
+            display: block;
+            color: var(--text);
+            font-size: 11px;
+            letter-spacing: 0.06em;
+            margin-bottom: 4px;
+        }
+
+        .doctor-band canvas {
+            image-rendering: pixelated;
+            border: 1px solid var(--line-strong);
+            background: var(--bg-2);
+            display: block;
+            max-width: 100%;
+            height: auto;
+        }
+
+        .doctor-band .band-score {
+            font-size: 11px;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-dim);
+            min-width: 220px;
+            line-height: 1.8;
+        }
+
+        .doctor-band .band-score .score-k {
+            display: inline-block;
+            width: 90px;
+            color: var(--text-faint);
+            font-size: 9px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .doctor-band .band-score .score-v {
+            color: var(--text);
+            font-weight: 500;
+        }
+
+        .doctor-band .band-score .score-v.tier-good  { color: var(--green); }
+        .doctor-band .band-score .score-v.tier-warn  { color: var(--amber); }
+        .doctor-band .band-score .score-v.tier-bad   { color: var(--red); }
+
+        .verdict-tier {
+            margin-top: 6px;
+            font-size: 10px;
+            letter-spacing: 0.04em;
+            padding-top: 6px;
+            border-top: 1px solid var(--line);
+        }
+        .verdict-tier.tier-good { color: var(--green); }
+        .verdict-tier.tier-warn { color: var(--amber); }
+        .verdict-tier.tier-bad  { color: var(--red); }
+
+        .indicator {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            margin-left: 8px;
+            vertical-align: -2px;
+            background: var(--text-faint);
+        }
+        .indicator.tier-good  { background: var(--green);   box-shadow: 0 0 12px rgba(95, 227, 159, 0.7); }
+        .indicator.tier-warn  { background: var(--amber);   box-shadow: 0 0 12px rgba(245, 185, 66, 0.6); }
+        .indicator.tier-bad   { background: var(--red);     box-shadow: 0 0 12px rgba(248, 113, 113, 0.7); }
+
+        /* ─── Scene 03 · Colorway Collection ──────────────────────────── */
+        .pipeline-badge {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            padding: 10px 24px;
+            font-size: 10px;
+            color: var(--text-dim);
+            letter-spacing: 0.05em;
+            border-bottom: 1px solid var(--line);
+            background: var(--bg-1);
+            flex-shrink: 0;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+
+        .pipeline-badge .step {
+            padding: 3px 8px;
+            border: 1px solid var(--line-strong);
+            color: var(--text-faint);
+            white-space: nowrap;
+            font-size: 9px;
+            letter-spacing: 0.03em;
+        }
+
+        .pipeline-badge .step.active { color: var(--green); border-color: var(--green-dim); }
+        .pipeline-badge .arrow { color: var(--text-faint); font-size: 9px; }
+
+        .collection-stage {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(2, minmax(clamp(160px, 26dvh, 240px), 1fr));
+            gap: 16px;
+            padding: 18px 24px 22px;
+            overflow-y: auto;
+            min-height: 0;
+        }
+
+        .variant-cell {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            min-height: 0;
+        }
+
+        .variant-cell .variant-canvas {
+            border: 1px solid var(--line-strong);
+            background: var(--bg-2);
+            image-rendering: pixelated;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            max-width: clamp(140px, 20dvh, 200px);
+            max-height: clamp(140px, 20dvh, 200px);
+            object-fit: contain;
+        }
+
+        .variant-cell.warn .variant-canvas {
+            border-color: var(--amber);
+            box-shadow: 0 0 12px rgba(245, 185, 66, 0.3);
+        }
+
+        .variant-cell .variant-swatches {
+            display: flex;
+            gap: 2px;
+            width: 100%;
+            max-width: 200px;
+            height: 10px;
+        }
+
+        .variant-cell .swatch {
+            flex: 1;
+            background: var(--bg-3);
+        }
+
+        .variant-cell .variant-label {
+            font-size: 9px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-faint);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .variant-cell.warn .variant-label { color: var(--amber); }
+
+        /* Styled CVD dropdown — matches the button/chip aesthetic. */
+        select#in-cvd {
+            font-family: inherit;
+            background: var(--bg-3);
+            color: var(--text);
+            border: 1px solid var(--line-strong);
+            padding: 8px 32px 8px 10px;
+            font-size: 11px;
+            width: 100%;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            appearance: none;
+            -webkit-appearance: none;
+            /* Custom chevron built from two right-triangle backgrounds */
+            background-image:
+                linear-gradient(45deg,  transparent 50%, var(--text-dim) 50%),
+                linear-gradient(135deg, var(--text-dim) 50%, transparent 50%);
+            background-position: calc(100% - 14px) 55%, calc(100% - 10px) 55%;
+            background-size: 4px 4px, 4px 4px;
+            background-repeat: no-repeat;
+            transition: border-color .12s, color .12s;
+        }
+
+        select#in-cvd:hover {
+            border-color: var(--green-dim);
+            color: var(--green);
+        }
+
+        select#in-cvd:focus {
+            outline: none;
+            border-color: var(--green);
+            box-shadow: 0 0 0 2px rgba(95, 227, 159, 0.15);
+        }
+
+        select#in-cvd option {
+            background: var(--bg-3);
+            color: var(--text);
+        }
+
+        /* ─── Scene 04 · Engine Bench ─────────────────────────────────── */
+        .bench-stage {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: repeat(2, minmax(clamp(200px, 32dvh, 260px), 1fr));
+            gap: 14px;
+            padding: 18px 24px 22px;
+            position: relative;
+            overflow-y: auto;
+            min-height: 0;
+        }
+
+        .bench-panel {
+            border: 1px solid var(--line);
+            background: var(--bg-1);
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            min-width: 0;
+        }
+
+        .bench-panel-title {
+            font-size: 10px;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--text-faint);
+            margin-bottom: 3px;
+        }
+
+        .bench-panel-subtitle {
+            font-size: 9px;
+            color: var(--text-dim);
+            margin-bottom: 8px;
+            letter-spacing: 0.03em;
+        }
+
+        .bench-panel canvas {
+            flex: 1;
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            background: var(--bg-0);
+            border: 1px solid var(--line);
+        }
+
+        .bench-runner {
+            font-family: inherit;
+            font-size: 11px;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            background: var(--green-dim);
+            color: var(--bg-0);
+            border: 1px solid var(--green);
+            padding: 10px 16px;
+            cursor: pointer;
+            font-weight: 700;
+            width: 100%;
+        }
+
+        .bench-runner:hover {
+            background: var(--green);
+        }
+
+        .bench-runner:disabled {
+            opacity: 0.5;
+            cursor: wait;
+            background: var(--bg-3);
+            color: var(--text-dim);
+        }
+
+        .bench-progress {
+            width: 100%;
+            height: 4px;
+            background: var(--bg-3);
+            margin-top: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .bench-progress-bar {
+            position: absolute;
+            top: 0; left: 0; bottom: 0;
+            background: var(--green);
+            box-shadow: var(--glow-green);
+            width: 0%;
+            transition: width .1s linear;
+        }
+
+        /* ─── Scene transition ────────────────────────────────────────── */
+        .scene {
+            opacity: 0;
+            transition: opacity .18s ease-out;
+        }
+        .scene[data-active] {
+            opacity: 1;
+        }
+
+        /* ─── Fallback banner (dependencies failed to load) ───────────── */
+        .fallback-banner {
+            display: none;
+            padding: 12px 24px;
+            background: rgba(248, 113, 113, 0.1);
+            border-bottom: 1px solid var(--red);
+            color: var(--red);
+            font-size: 11px;
+            letter-spacing: 0.04em;
+        }
+        .fallback-banner.visible { display: block; }
+        .fallback-banner code {
+            background: var(--bg-3);
+            padding: 1px 6px;
+            color: var(--text);
+        }
+
+        /* ─── Coming-soon placeholder for scenes 02-04 ────────────────── */
+        .coming-soon {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 20px;
+            color: var(--text-faint);
+        }
+
+        .coming-soon .num {
+            font-family: 'Space Mono', monospace;
+            font-size: 96px;
+            color: var(--bg-3);
+            font-weight: 700;
+            letter-spacing: -0.05em;
+        }
+
+        .coming-soon .title {
+            font-size: 24px;
+            color: var(--text-dim);
+            letter-spacing: 0.05em;
+        }
+
+        .coming-soon .subtitle {
+            font-size: 11px;
+            color: var(--text-faint);
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+        }
+
+        /* ─── Telemetry strip ────────────────────────────────────────── */
+        .telemetry {
+            background: var(--bg-1);
+            border-top: 1px solid var(--line);
+            padding: 10px 24px;
+            display: flex;
+            gap: 32px;
+            font-size: 11px;
+            font-variant-numeric: tabular-nums;
+            flex-shrink: 0;
+        }
+
+        .telemetry .tel {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .telemetry .tel .k {
+            font-size: 9px;
+            letter-spacing: 0.12em;
+            color: var(--text-faint);
+            text-transform: uppercase;
+        }
+
+        .telemetry .tel .v { color: var(--text); }
+        .telemetry .tel .v.accent-green { color: var(--green); }
+        .telemetry .tel .v.accent-cyan { color: var(--cyan); }
+        .telemetry .tel .v.accent-amber { color: var(--amber); }
+
+        .help-line {
+            font-size: 10px;
+            color: var(--text-faint);
+            margin-top: 8px;
+            line-height: 1.6;
+        }
+
+        .help-line code {
+            background: var(--bg-3);
+            padding: 1px 5px;
+            color: var(--green);
+            font-family: inherit;
+            font-size: 10px;
+        }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-thumb { background: var(--bg-3); }
+        ::-webkit-scrollbar-track { background: var(--bg-1); }
+    </style>
+</head>
+<body>
+<div id="app">
+
+    <!-- ───────── HEADER ───────── -->
+    <header class="top">
+        <div class="brand">
+            <span class="mark">◈</span>
+            <span class="pkg">@zakkster/lite-patternforge</span>
+            <span class="ver">v1.0.0</span>
+        </div>
+        <div class="tagline"><span class="dot"></span> Motif Studio · Live · 60fps</div>
+    </header>
+
+    <div class="fallback-banner" id="fallback-banner">
+        Failed to load one or more dependencies from esm.sh. If this is the demo laptop with no network,
+        vendor the dependencies locally to <code>./vendor/</code> and edit the importmap accordingly.
+    </div>
+
+    <!-- ───────── TAB NAV ───────── -->
+    <nav class="tabs">
+        <button data-tab="studio" aria-current="true"><span class="scene-num">01</span>Motif Studio</button>
+        <button data-tab="doctor"><span class="scene-num">02</span>Seam Doctor</button>
+        <button data-tab="collection"><span class="scene-num">03</span>Colorway Collection</button>
+        <button data-tab="bench"><span class="scene-num">04</span>Engine Bench</button>
+    </nav>
+
+    <!-- ───────── SCENES ───────── -->
+    <main>
+
+        <!-- SCENE 1: MOTIF STUDIO -->
+        <section class="scene" data-scene="studio" data-active>
+            <div class="stage" id="studio-stage">
+                <div class="stage-canvas-wrap">
+                    <canvas id="studio-canvas" width="512" height="512"></canvas>
+                </div>
+
+                <div class="stage-overlay tl">
+                    <span class="label">motif</span>
+                    <span id="studio-motif-name">geometric · 128 × 128</span>
+                    <canvas id="studio-motif-thumb" class="thumb" width="80" height="80"></canvas>
+                </div>
+
+                <div class="stage-overlay tr">
+                    <span class="label">layout</span>
+                    <span class="big" id="studio-layout-name">GRID</span>
+                    <span id="studio-tile-count">4 × 4 = 16 tiles</span>
+                </div>
+
+                <div class="stage-overlay bl">
+                    <span class="label">layouts available</span>
+                    <div class="layout-legend" id="studio-layout-legend"></div>
+                </div>
+
+                <div class="stage-overlay br">
+                    <span class="label">frame time</span>
+                    <span class="big accent-green" id="studio-frame-time">— ms</span>
+                    <span id="studio-throughput">— Mpx/s</span>
+                </div>
+            </div>
+
+            <aside class="panel">
+                <div class="panel-head">scene 01 · motif studio</div>
+
+                <section>
+                    <h3>motif source</h3>
+                    <div class="btn-row" id="studio-motif-picker">
+                        <button class="btn primary" data-motif="geometric">Geometric</button>
+                        <button class="btn" data-motif="organic">Organic</button>
+                        <button class="btn" data-motif="photo">Photo</button>
+                    </div>
+                    <p class="help-line">Three preloaded motifs. Geometric is grid-safe; organic is symmetric so it mirror-tiles cleanly; photo shows visible seams under <code>grid</code> — try <code>mirror-xy</code>.</p>
+                </section>
+
+                <section>
+                    <h3>layout</h3>
+                    <div class="layout-row" id="studio-layout-picker">
+                        <button class="btn primary" data-layout="grid">Grid</button>
+                        <button class="btn" data-layout="halfdrop">Halfdrop</button>
+                        <button class="btn" data-layout="brick">Brick</button>
+                        <button class="btn" data-layout="mirror-x">Mirror-X</button>
+                        <button class="btn" data-layout="mirror-y">Mirror-Y</button>
+                        <button class="btn" data-layout="mirror-xy">Mirror-XY</button>
+                        <button class="btn" data-layout="scatter">Scatter</button>
+                    </div>
+                </section>
+
+                <section>
+                    <h3>tiles</h3>
+                    <div class="field">
+                        <label>tiles X <span class="field-value" id="v-tilesX">4</span></label>
+                        <input type="range" id="in-tilesX" min="1" max="8" value="4">
+                    </div>
+                    <div class="field">
+                        <label>tiles Y <span class="field-value" id="v-tilesY">4</span></label>
+                        <input type="range" id="in-tilesY" min="1" max="8" value="4">
+                    </div>
+                    <div class="field hidden" id="field-offset">
+                        <label>offset frac <span class="field-value" id="v-offset">0.50</span></label>
+                        <input type="range" id="in-offset" min="0" max="100" value="50">
+                    </div>
+                </section>
+
+                <section class="hidden" id="scatter-params">
+                    <h3>scatter</h3>
+                    <div class="field">
+                        <label>rotations</label>
+                        <div class="chip-row" id="in-rotations">
+                            <button class="chip" data-rot="0" aria-pressed="true">0°</button>
+                            <button class="chip" data-rot="90" aria-pressed="false">90°</button>
+                            <button class="chip" data-rot="180" aria-pressed="true">180°</button>
+                            <button class="chip" data-rot="270" aria-pressed="false">270°</button>
+                        </div>
+                        <p class="help-line" id="rotations-hint">90° / 270° require a square motif.</p>
+                    </div>
+                    <div class="field">
+                        <label>flips</label>
+                        <div class="checkbox-row">
+                            <label><input type="checkbox" id="in-flipH"> H</label>
+                            <label><input type="checkbox" id="in-flipV"> V</label>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>seed <span class="field-value" id="v-seed">42</span></label>
+                        <input type="range" id="in-seed" min="0" max="999" value="42">
+                    </div>
+                </section>
+
+                <section>
+                    <h3>metrics</h3>
+                    <div class="metrics">
+                        <div class="metric">
+                            <div class="k">frame</div>
+                            <div class="v accent-green" id="m-frame">— ms</div>
+                        </div>
+                        <div class="metric">
+                            <div class="k">pixels</div>
+                            <div class="v accent-cyan" id="m-pixels">— k</div>
+                        </div>
+                        <div class="metric">
+                            <div class="k">throughput</div>
+                            <div class="v accent-amber" id="m-throughput">— Mpx/s</div>
+                        </div>
+                        <div class="metric">
+                            <div class="k">gc</div>
+                            <div class="v" id="m-gc">0 B</div>
+                        </div>
+                    </div>
+                </section>
+            </aside>
+        </section>
+
+        <!-- SCENE 2: SEAM DOCTOR -->
+        <section class="scene" data-scene="doctor">
+            <div class="stage" id="doctor-stage">
+                <div class="doctor-stage">
+                    <div class="doctor-band">
+                        <div class="band-label">
+                            <span class="band-title">Raw</span>
+                            <span>grid × 2</span>
+                        </div>
+                        <canvas id="doctor-raw" width="256" height="128"></canvas>
+                        <div class="band-score" id="doctor-raw-score">
+                            <div><span class="score-k">horizontal</span><span class="score-v" data-k="h">—</span></div>
+                            <div><span class="score-k">vertical</span><span class="score-v" data-k="v">—</span></div>
+                            <div><span class="score-k">overall</span><span class="score-v" data-k="o">—</span><span class="indicator" data-k="i"></span></div>
+                            <div class="verdict-tier" id="doctor-verdict-tier">—</div>
+                        </div>
+                    </div>
+                    <div class="doctor-band">
+                        <div class="band-label">
+                            <span class="band-title">Seamblended</span>
+                            <span>grid × 2</span>
+                        </div>
+                        <canvas id="doctor-blended" width="256" height="128"></canvas>
+                        <div class="band-score" id="doctor-blended-score">
+                            <div><span class="score-k">horizontal</span><span class="score-v" data-k="h">—</span></div>
+                            <div><span class="score-k">vertical</span><span class="score-v" data-k="v">—</span></div>
+                            <div><span class="score-k">overall</span><span class="score-v" data-k="o">—</span><span class="indicator" data-k="i"></span></div>
+                        </div>
+                    </div>
+                    <div class="doctor-band">
+                        <div class="band-label">
+                            <span class="band-title">Ship it</span>
+                            <span>grid × 3×2</span>
+                        </div>
+                        <canvas id="doctor-final" width="384" height="256"></canvas>
+                        <div class="band-score">
+                            <div style="font-size: 10px; color: var(--text-faint); letter-spacing: 0.06em; line-height: 1.6;">
+                                what a designer<br>would export
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <aside class="panel">
+                <div class="panel-head">scene 02 · seam doctor</div>
+
+                <section>
+                    <h3>motif source</h3>
+                    <div class="btn-row" id="doctor-motif-picker">
+                        <button class="btn" data-motif="geometric">Geometric</button>
+                        <button class="btn" data-motif="organic">Organic</button>
+                        <button class="btn primary" data-motif="photo">Photo</button>
+                    </div>
+                    <p class="help-line">The <code>photo</code> motif has a visible horizontal seam. Slide <code>bandFrac</code> to watch it disappear.</p>
+                </section>
+
+                <section>
+                    <h3>seam blend</h3>
+                    <div class="field">
+                        <label>band frac <span class="field-value" id="v-band">0.10</span></label>
+                        <input type="range" id="in-band" min="1" max="50" value="10">
+                    </div>
+                    <p class="help-line">Fraction of motif dimension used as crossfade band. Larger is softer but blurs more of the motif; smaller is sharper but less forgiving.</p>
+                </section>
+
+                <section>
+                    <h3>reading the scores</h3>
+                    <div style="font-size: 10px; color: var(--text-dim); line-height: 1.7;">
+                        <div><span style="color: var(--green);">●</span> &lt; 0.02 — imperceptible</div>
+                        <div><span style="color: var(--amber);">●</span> 0.02 – 0.15 — visible</div>
+                        <div><span style="color: var(--red);">●</span> &gt; 0.15 — disruptive</div>
+                    </div>
+                </section>
+            </aside>
+        </section>
+
+        <!-- SCENE 3: COLORWAY COLLECTION -->
+        <section class="scene" data-scene="collection">
+            <div class="stage" id="collection-stage">
+                <div class="pipeline-badge">
+                    <span class="step active">motif</span>
+                    <span class="arrow">▸</span>
+                    <span class="step active">hueforge extract</span>
+                    <span class="arrow">▸</span>
+                    <span class="step active">6 colorways</span>
+                    <span class="arrow">▸</span>
+                    <span class="step active">patternforge tile</span>
+                    <span class="arrow">▸</span>
+                    <span class="step active">engine /remap</span>
+                </div>
+                <div class="collection-stage" id="collection-grid">
+                    <!-- 6 variant cells populated at boot -->
+                </div>
+            </div>
+
+            <aside class="panel">
+                <div class="panel-head">scene 03 · colorway collection</div>
+
+                <section>
+                    <h3>motif source</h3>
+                    <div class="btn-row" id="collection-motif-picker">
+                        <button class="btn primary" data-motif="geometric">Geometric</button>
+                        <button class="btn" data-motif="organic">Organic</button>
+                        <button class="btn" data-motif="photo">Photo</button>
+                    </div>
+                </section>
+
+                <section>
+                    <h3>layout</h3>
+                    <div class="layout-row" id="collection-layout-picker">
+                        <button class="btn primary" data-layout="grid">Grid</button>
+                        <button class="btn" data-layout="halfdrop">Halfdrop</button>
+                        <button class="btn" data-layout="brick">Brick</button>
+                        <button class="btn" data-layout="mirror-x">Mirror-X</button>
+                        <button class="btn" data-layout="mirror-y">Mirror-Y</button>
+                        <button class="btn" data-layout="mirror-xy">Mirror-XY</button>
+                    </div>
+                    <p class="help-line">2×2 tiling fixed for the collection grid; scatter omitted (would over-differ across cells).</p>
+                </section>
+
+                <section>
+                    <h3>colorways</h3>
+                    <div class="field">
+                        <label>palette K <span class="field-value" id="v-k">5</span></label>
+                        <input type="range" id="in-k" min="3" max="7" value="5">
+                    </div>
+                    <div class="field">
+                        <label>seed <span class="field-value" id="v-cw-seed">42</span></label>
+                        <input type="range" id="in-cw-seed" min="0" max="999" value="42">
+                    </div>
+                </section>
+
+                <section>
+                    <h3>CVD simulation</h3>
+                    <div class="field">
+                        <label>mode</label>
+                        <select id="in-cvd">
+                            <option value="none">none — normal vision</option>
+                            <option value="protanopia">protanopia (red-blind)</option>
+                            <option value="deuteranopia">deuteranopia (green-blind)</option>
+                            <option value="tritanopia">tritanopia (blue-blind)</option>
+                            <option value="all">audit all (no display sim)</option>
+                        </select>
+                    </div>
+                    <p class="help-line">Simulates what the variant collection would look like under color-vision deficiency. Cells with CVD collisions get an <span style="color: var(--amber); font-weight: 700;">amber warning</span>.</p>
+                </section>
+
+                <section>
+                    <h3>export</h3>
+                    <div class="btn-row">
+                        <button class="btn" id="btn-export-gpl">.gpl (GIMP)</button>
+                        <button class="btn" id="btn-export-ase">.ase (Adobe)</button>
+                    </div>
+                    <p class="help-line">Exports all 6 variant palettes as a single swatch file.</p>
+                </section>
+            </aside>
+        </section>
+
+        <!-- SCENE 4: ENGINE BENCH -->
+        <section class="scene" data-scene="bench">
+            <div class="stage" id="bench-stage">
+                <div class="bench-stage">
+                    <div class="bench-panel">
+                        <div class="bench-panel-title">A · frame-time per layout</div>
+                        <div class="bench-panel-subtitle">128² motif × 4×4 tiles · lower is better · 16.6ms = 60fps line</div>
+                        <canvas id="bench-panel-a" width="440" height="220"></canvas>
+                    </div>
+                    <div class="bench-panel">
+                        <div class="bench-panel-title">B · throughput sweep</div>
+                        <div class="bench-panel-subtitle">grid layout · motif size vs Mpx/s · higher is better</div>
+                        <canvas id="bench-panel-b" width="440" height="220"></canvas>
+                    </div>
+                    <div class="bench-panel">
+                        <div class="bench-panel-title">C · heap tracker</div>
+                        <div class="bench-panel-subtitle">JS heap during bench · flat line = zero-GC · Chromium exposes; other browsers show placeholder</div>
+                        <canvas id="bench-panel-c" width="440" height="220"></canvas>
+                    </div>
+                    <div class="bench-panel">
+                        <div class="bench-panel-title">D · vs naïve loop</div>
+                        <div class="bench-panel-subtitle">grid layout · patternforge kernel vs hand-rolled modular arithmetic</div>
+                        <canvas id="bench-panel-d" width="440" height="220"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <aside class="panel">
+                <div class="panel-head">scene 04 · engine bench</div>
+
+                <section>
+                    <h3>run</h3>
+                    <button class="bench-runner" id="bench-run-btn">▶ Run Full Bench</button>
+                    <div class="bench-progress"><div class="bench-progress-bar" id="bench-progress"></div></div>
+                    <p class="help-line" id="bench-status">Panel B seeded at boot with the pre-warm sweep. Click <code>Run Full Bench</code> to measure A, C, D.</p>
+                </section>
+
+                <section>
+                    <h3>workload</h3>
+                    <div class="field">
+                        <label>iterations per layout <span class="field-value" id="v-iters">200</span></label>
+                        <input type="range" id="in-iters" min="50" max="500" step="50" value="200">
+                    </div>
+                    <p class="help-line">More iterations → tighter percentiles, longer bench. 200 iters × 7 layouts ≈ 300ms on a modern laptop.</p>
+                </section>
+
+                <section>
+                    <h3>live results</h3>
+                    <div class="metrics">
+                        <div class="metric">
+                            <div class="k">layout</div>
+                            <div class="v accent-green" id="bench-live-layout">—</div>
+                        </div>
+                        <div class="metric">
+                            <div class="k">p50 (best)</div>
+                            <div class="v accent-cyan" id="bench-live-p50">—</div>
+                        </div>
+                        <div class="metric">
+                            <div class="k">p99 (worst)</div>
+                            <div class="v accent-amber" id="bench-live-p99">—</div>
+                        </div>
+                        <div class="metric">
+                            <div class="k">heap Δ</div>
+                            <div class="v" id="bench-live-heap">—</div>
+                        </div>
+                    </div>
+                </section>
+
+                <section>
+                    <h3>what this measures</h3>
+                    <p class="help-line">
+                        Every panel exercises the actual kernel from
+                        <code>@zakkster/lite-patternforge</code> against pre-allocated buffers.
+                        No async work, no framework overhead, no throttling. Numbers reflect
+                        raw kernel time on your current machine.
+                    </p>
+                </section>
+            </aside>
+        </section>
+
+    </main>
+
+    <!-- ───────── TELEMETRY STRIP ───────── -->
+    <div class="telemetry">
+        <div class="tel"><span class="k">layout</span><span class="v accent-green" id="tel-layout">grid</span></div>
+        <div class="tel"><span class="k">motif</span><span class="v" id="tel-motif">geometric · 128 × 128</span></div>
+        <div class="tel"><span class="k">tiles</span><span class="v" id="tel-tiles">4 × 4</span></div>
+        <div class="tel"><span class="k">frame</span><span class="v accent-cyan" id="tel-frame">— ms</span></div>
+        <div class="tel"><span class="k">throughput</span><span class="v accent-amber" id="tel-throughput">— Mpx/s</span></div>
+        <div class="tel"><span class="k">gc</span><span class="v" id="tel-gc">0 B</span></div>
+    </div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     MODULE SCRIPT
+     ═══════════════════════════════════════════════════════════════════ -->
+<script type="module">
+import { signal, computed, effect } from '@zakkster/lite-signal';
+import {
+    tileMotifU32,
+    tileMotifHalfdropU32,
+    tileMotifBrickU32,
+    tileMotifMirrorXU32,
+    tileMotifMirrorYU32,
+    tileMotifMirrorXYU32,
+    tileMotifScatterU32,
+    makeMotifSeamlessU32,
+    seamlessScore
+} from '@zakkster/lite-patternforge';
+import {
+    extractPaletteWithWeights,
+    createColorways,
+    auditColorways,
+    toGimpPalette,
+    toAseSwatch,
+    toHex
+} from '@zakkster/lite-hueforge';
+import { packOklchBufferToUint32 } from '@zakkster/lite-color-engine';
+import { remapPixelsToPalette } from '@zakkster/lite-color-engine/remap';
+
+// ─── Cached constants ────────────────────────────────────────────────
+// Hoisted math constants — named for readability and to avoid
+// recomputation. All are computed once at module load.
+const TAU         = Math.PI * 2;
+const RAD_PER_DEG = Math.PI / 180;
+const DEG_PER_RAD = 180 / Math.PI;
+
+// Persistent options for remapPixelsToPalette. Previously the Scene 03
+// render allocated `{ preserveLightness: false }` per variant per frame
+// (6 objects per frame during colorwaySeed drag). Frozen module-scope
+// constant — one object for the lifetime of the demo.
+const _REMAP_OPTS = Object.freeze({ preserveLightness: false });
+
+// ─── DOM refs (cached once) ──────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+// Studio scene
+const $studioCanvas   = $('studio-canvas');
+const $studioThumb    = $('studio-motif-thumb');
+const $studioMotifName = $('studio-motif-name');
+const $studioLayoutName = $('studio-layout-name');
+const $studioTileCount = $('studio-tile-count');
+const $studioLayoutLegend = $('studio-layout-legend');
+const $studioFrameTime = $('studio-frame-time');
+const $studioThroughput = $('studio-throughput');
+const $motifPicker = $('studio-motif-picker');
+const $layoutPicker = $('studio-layout-picker');
+const $inTilesX = $('in-tilesX');
+const $inTilesY = $('in-tilesY');
+const $vTilesX = $('v-tilesX');
+const $vTilesY = $('v-tilesY');
+const $fieldOffset = $('field-offset');
+const $inOffset = $('in-offset');
+const $vOffset = $('v-offset');
+const $scatterParams = $('scatter-params');
+const $inRotations = $('in-rotations');
+const $rotationsHint = $('rotations-hint');
+const $inFlipH = $('in-flipH');
+const $inFlipV = $('in-flipV');
+const $inSeed = $('in-seed');
+const $vSeed = $('v-seed');
+const $mFrame = $('m-frame');
+const $mPixels = $('m-pixels');
+const $mThroughput = $('m-throughput');
+
+// Doctor scene
+const $doctorRaw = $('doctor-raw');
+const $doctorBlended = $('doctor-blended');
+const $doctorFinal = $('doctor-final');
+const $doctorRawScore = $('doctor-raw-score');
+const $doctorBlendedScore = $('doctor-blended-score');
+const $doctorVerdictTier = $('doctor-verdict-tier');
+const $doctorMotifPicker = $('doctor-motif-picker');
+const $inBand = $('in-band');
+const $vBand = $('v-band');
+
+// Collection scene
+const $collectionGrid = $('collection-grid');
+const $collectionMotifPicker = $('collection-motif-picker');
+const $collectionLayoutPicker = $('collection-layout-picker');
+const $inK = $('in-k');
+const $vK = $('v-k');
+const $inCwSeed = $('in-cw-seed');
+const $vCwSeed = $('v-cw-seed');
+const $inCvd = $('in-cvd');
+const $btnExportGpl = $('btn-export-gpl');
+const $btnExportAse = $('btn-export-ase');
+
+// Bench scene
+const $benchPanelA = $('bench-panel-a');
+const $benchPanelB = $('bench-panel-b');
+const $benchPanelC = $('bench-panel-c');
+const $benchPanelD = $('bench-panel-d');
+const $benchRunBtn = $('bench-run-btn');
+const $benchProgress = $('bench-progress');
+const $benchStatus = $('bench-status');
+const $inIters = $('in-iters');
+const $vIters = $('v-iters');
+const $benchLiveLayout = $('bench-live-layout');
+const $benchLiveP50 = $('bench-live-p50');
+const $benchLiveP99 = $('bench-live-p99');
+const $benchLiveHeap = $('bench-live-heap');
+
+// Telemetry strip
+const $telLayout = $('tel-layout');
+const $telMotif = $('tel-motif');
+const $telTiles = $('tel-tiles');
+const $telFrame = $('tel-frame');
+const $telThroughput = $('tel-throughput');
+
+// Contexts (allocated once)
+const studioCtx = $studioCanvas.getContext('2d');
+const thumbCtx = $studioThumb.getContext('2d');
+const OUT_W = $studioCanvas.width;
+const OUT_H = $studioCanvas.height;
+const outImage = studioCtx.createImageData(OUT_W, OUT_H);
+const outU32 = new Uint32Array(outImage.data.buffer);
+
+// ─── Motif storage ────────────────────────────────────────────────────
+// Each motif is 128×128 (16k pixels). We keep three motifs pre-generated
+// as ImageData objects so we never touch async decode paths during scrub.
+const MOTIF_SIZE = 128;
+const _motifs = {
+    geometric: null,
+    organic:   null,
+    photo:     null
+};
+
+// ─── Motif generators ─────────────────────────────────────────────────
+
+/**
+ * Bulgarian folk cross-stitch motif. Grid of stylized crosses/diamonds
+ * in cream/red/black. Grid-safe by construction — the 128 = 16 × 8 grid
+ * pattern is periodic on both axes.
+ */
+function generateGeometric() {
+    const size = MOTIF_SIZE;
+    const img = new ImageData(size, size);
+    const u32 = new Uint32Array(img.data.buffer);
+
+    // Palette (RGBA-LE)
+    const CREAM   = pack(240, 232, 216, 255);
+    const RED     = pack(180, 40, 42, 255);
+    const BLACK   = pack(30, 26, 24, 255);
+    const OCHRE   = pack(180, 140, 60, 255);
+
+    // Base: cream
+    u32.fill(CREAM);
+
+    // 8×8 sub-tile grid. Each sub-tile hosts one of a small vocabulary
+    // of glyphs (cross, diamond, filled square, small dot). Pattern
+    // repeats every 4 sub-tiles.
+    const T = 8;                             // sub-tile size
+    const SUB_COUNT = size / T;              // 16 sub-tiles per axis
+    for (let sy = 0; sy < SUB_COUNT; sy++) {
+        for (let sx = 0; sx < SUB_COUNT; sx++) {
+            // 4×4 macro pattern
+            const px = sx & 3, py = sy & 3;
+            const kind = (px + py * 4) % 4;
+            const cx = sx * T + (T >> 1);
+            const cy = sy * T + (T >> 1);
+            if (kind === 0) {
+                // small red cross
+                drawCross(u32, size, cx, cy, RED, 3);
+            } else if (kind === 1) {
+                // black diamond
+                drawDiamond(u32, size, cx, cy, BLACK, 2);
+            } else if (kind === 2) {
+                // filled square in ochre
+                fillRect(u32, size, sx * T + 2, sy * T + 2, T - 4, T - 4, OCHRE);
+            } else {
+                // dot centered
+                setPix(u32, size, cx, cy, RED);
+                setPix(u32, size, cx - 1, cy, RED);
+                setPix(u32, size, cx + 1, cy, RED);
+                setPix(u32, size, cx, cy - 1, RED);
+                setPix(u32, size, cx, cy + 1, RED);
+            }
+        }
+    }
+    // Border row/col every 4 sub-tiles for extra structure
+    for (let i = 0; i < size; i++) {
+        for (let g = 0; g < SUB_COUNT; g += 4) {
+            u32[g * T * size + i] = BLACK;
+            u32[i * size + g * T] = BLACK;
+        }
+    }
+    return img;
+}
+
+/**
+ * Morris-inspired organic motif. Overlapping radial gradients in earth
+ * tones. Symmetric enough that mirror layouts create smooth book-match.
+ */
+function generateOrganic() {
+    const size = MOTIF_SIZE;
+    const canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext('2d');
+
+    // Base warm gradient
+    const bg = ctx.createLinearGradient(0, 0, 0, size);
+    bg.addColorStop(0, '#8b7d4a');
+    bg.addColorStop(1, '#3d3a26');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, size, size);
+
+    // Organic blobs — recipe frozen at module scope (_ORGANIC_BLOBS).
+    ctx.globalCompositeOperation = 'multiply';
+    for (let i = 0; i < _ORGANIC_BLOBS.length; i++) {
+        const b = _ORGANIC_BLOBS[i];
+        const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+        g.addColorStop(0,   b.c0);
+        g.addColorStop(0.6, b.c1);
+        g.addColorStop(1,   b.c2);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, TAU);
+        ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    // Speckle: pull ImageData once, write pixels directly with linear
+    // alpha blend. Previous version allocated 400 rgba() strings and
+    // forced the Canvas 2D parser to re-decode each — this version is
+    // pure typed-array math, zero string allocation.
+    const imgData = ctx.getImageData(0, 0, size, size);
+    const data = imgData.data;
+    const speckleR = 240, speckleG = 220, speckleB = 180;
+    let seed = 0x1F4A2B;
+    for (let i = 0; i < 400; i++) {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        const x = seed % size;
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        const y = seed % size;
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        const a = ((seed & 0xff) / 255) * 0.15;
+        const inv = 1 - a;
+        const idx = (y * size + x) * 4;
+        data[idx]     = (data[idx]     * inv + speckleR * a + 0.5) | 0;
+        data[idx + 1] = (data[idx + 1] * inv + speckleG * a + 0.5) | 0;
+        data[idx + 2] = (data[idx + 2] * inv + speckleB * a + 0.5) | 0;
+        // Alpha channel stays whatever it was (opaque).
+    }
+    return imgData;
+}
+
+/**
+ * Photographic motif — layered fractal-ish noise giving an aerial /
+ * terrain feel. Deliberately NOT wrap-safe; showcases how mirror layouts
+ * hide seams that grid exposes. Uses the hoisted _noise2D / _noiseHash
+ * to avoid closure allocation per pixel (was 49,152 closures during boot).
+ */
+function generatePhoto() {
+    const size = MOTIF_SIZE;
+    const img = new ImageData(size, size);
+    const u32 = new Uint32Array(img.data.buffer);
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const nx = x / size, ny = y / size;
+            const n1 = _noise2D(nx, ny, 4,  0x1234);
+            const n2 = _noise2D(nx, ny, 12, 0x5678);
+            const n3 = _noise2D(nx, ny, 32, 0x9ABC);
+            let v = n1 * 0.6 + n2 * 0.3 + n3 * 0.1;
+            v = Math.max(0, Math.min(1, v));
+            // Color ramp: deep blue → sand → green → gray
+            let r, g, b;
+            if (v < 0.35) {
+                // water (deep blue to teal)
+                const t = v / 0.35;
+                r = (20 + t * 40)   | 0;
+                g = (60 + t * 90)   | 0;
+                b = (120 + t * 60)  | 0;
+            } else if (v < 0.45) {
+                // sand
+                const t = (v - 0.35) / 0.1;
+                r = (60 + t * 160)  | 0;
+                g = (150 + t * 40)  | 0;
+                b = (180 - t * 60)  | 0;
+            } else if (v < 0.75) {
+                // vegetation
+                const t = (v - 0.45) / 0.3;
+                r = (220 - t * 140) | 0;
+                g = (190 - t * 50)  | 0;
+                b = (120 - t * 60)  | 0;
+            } else {
+                // rock / snow
+                const t = (v - 0.75) / 0.25;
+                r = (80 + t * 140)  | 0;
+                g = (140 + t * 100) | 0;
+                b = (60 + t * 160)  | 0;
+            }
+            u32[y * size + x] = pack(r, g, b, 255);
+        }
+    }
+    return img;
+}
+
+// Small drawing helpers used by generateGeometric()
+function pack(r, g, b, a) {
+    return (((a & 0xff) << 24) | ((b & 0xff) << 16) | ((g & 0xff) << 8) | (r & 0xff)) >>> 0;
+}
+function setPix(buf, size, x, y, c) {
+    if (x < 0 || y < 0 || x >= size || y >= size) return;
+    buf[y * size + x] = c;
+}
+function fillRect(buf, size, x, y, w, h, c) {
+    for (let yy = y; yy < y + h; yy++) {
+        if (yy < 0 || yy >= size) continue;
+        for (let xx = x; xx < x + w; xx++) {
+            if (xx < 0 || xx >= size) continue;
+            buf[yy * size + xx] = c;
+        }
+    }
+}
+function drawCross(buf, size, cx, cy, c, r) {
+    for (let i = -r; i <= r; i++) {
+        setPix(buf, size, cx + i, cy, c);
+        setPix(buf, size, cx, cy + i, c);
+    }
+}
+function drawDiamond(buf, size, cx, cy, c, r) {
+    for (let i = -r; i <= r; i++) {
+        const w = r - Math.abs(i);
+        for (let j = -w; j <= w; j++) {
+            setPix(buf, size, cx + j, cy + i, c);
+        }
+    }
+}
+
+// ─── Photo motif helpers — hoisted to module scope ────────────────────
+// Previously `noise2D` contained a closure `h` that was allocated on every
+// call. At 3 calls per pixel × 128² pixels = 49,152 closure allocations
+// during boot. Hoisted to module-level functions with explicit `seed`
+// arg — zero closure allocation.
+function _noiseHash(xh, yh, seed) {
+    let n = ((xh * 374761393) ^ (yh * 668265263) ^ seed) | 0;
+    n = (n ^ (n >>> 13)) * 1274126177;
+    n = n ^ (n >>> 16);
+    return (n & 0xffff) / 65535;
+}
+function _noise2D(x, y, scale, seed) {
+    const xi = Math.floor(x * scale);
+    const yi = Math.floor(y * scale);
+    const xf = x * scale - xi;
+    const yf = y * scale - yi;
+    const v00 = _noiseHash(xi,     yi,     seed);
+    const v10 = _noiseHash(xi + 1, yi,     seed);
+    const v01 = _noiseHash(xi,     yi + 1, seed);
+    const v11 = _noiseHash(xi + 1, yi + 1, seed);
+    const sx = xf * xf * (3 - 2 * xf);
+    const sy = yf * yf * (3 - 2 * yf);
+    const a = v00 + (v10 - v00) * sx;
+    const b = v01 + (v11 - v01) * sx;
+    return a + (b - a) * sy;
+}
+
+// ─── Organic motif recipe — frozen at module scope ────────────────────
+// Point 1a: hoisted from inside generateOrganic() so the array + its
+// nested objects/strings are allocated exactly once at module load.
+const _ORGANIC_BLOBS = Object.freeze([
+    Object.freeze({ x: 32,  y: 32,  r: 40, c0: '#2d5f3f', c1: '#1a3d2a', c2: '#0f2a1c' }),
+    Object.freeze({ x: 96,  y: 40,  r: 32, c0: '#c47d3a', c1: '#8b5024', c2: '#5a3115' }),
+    Object.freeze({ x: 60,  y: 88,  r: 44, c0: '#4a6b2d', c1: '#2f4620', c2: '#1c2a13' }),
+    Object.freeze({ x: 104, y: 100, r: 26, c0: '#9c7648', c1: '#68502e', c2: '#403119' }),
+    Object.freeze({ x: 20,  y: 100, r: 22, c0: '#6b5232', c1: '#463420', c2: '#2a2013' })
+]);
+
+// ─── Boot: generate all motifs + populate static DOM BEFORE effects ───
+// Ensures every DOM element referenced by an effect exists before that
+// effect's first tick.
+_motifs.geometric = generateGeometric();
+_motifs.organic   = generateOrganic();
+_motifs.photo     = generatePhoto();
+
+// Parallel Uint32 view cache. Views are created ONCE here; the render
+// effect looks up by motif name — no `new Uint32Array(motif.data.buffer)`
+// per tick.
+const _motifsU32 = {
+    geometric: new Uint32Array(_motifs.geometric.data.buffer),
+    organic:   new Uint32Array(_motifs.organic.data.buffer),
+    photo:     new Uint32Array(_motifs.photo.data.buffer)
+};
+
+// Offscreen canvas for the thumbnail effect. Reused across every motif
+// change — no `createImageBitmap()` promise allocation.
+const _offscreenCanvas = document.createElement('canvas');
+_offscreenCanvas.width  = MOTIF_SIZE;
+_offscreenCanvas.height = MOTIF_SIZE;
+const _offscreenCtx = _offscreenCanvas.getContext('2d');
+
+// Layout legend chips (bottom-left stage overlay)
+{
+    const LAYOUTS = ['grid', 'halfdrop', 'brick', 'mirror-x', 'mirror-y', 'mirror-xy', 'scatter'];
+    for (const l of LAYOUTS) {
+        const chip = document.createElement('span');
+        chip.className = 'chip';
+        chip.dataset.layout = l;
+        chip.textContent = l;
+        $studioLayoutLegend.appendChild(chip);
+    }
+}
+
+// Cache DOM lists that effects iterate — one Array.from() at boot means
+// no NodeList allocation per effect tick.
+const _motifBtns   = Array.from($motifPicker.querySelectorAll('button'));
+const _layoutBtns  = Array.from($layoutPicker.querySelectorAll('button'));
+const _rotChips    = Array.from($inRotations.querySelectorAll('.chip'));
+const _legendChips = Array.from($studioLayoutLegend.querySelectorAll('.chip'));
+const _tabBtns     = Array.from(document.querySelectorAll('nav.tabs button'));
+const _scenes      = Array.from(document.querySelectorAll('.scene'));
+
+// Output-buffer scratch pool. Common tile counts each get one
+// ImageData + Uint32 view; subsequent uses are Map lookups.
+// The default 4×4 grid of a 128² motif hits the fixed outImage/outU32
+// (allocated once at module load) — no pool insertion for that case.
+const _scratchPool = new Map();   // key = (w * 10000 + h) → { img, u32 }
+function _getScratch(w, h) {
+    if (w === OUT_W && h === OUT_H) return { img: outImage, u32: outU32 };
+    const key = w * 10000 + h;
+    let s = _scratchPool.get(key);
+    if (!s) {
+        const img = studioCtx.createImageData(w, h);
+        s = { img, u32: new Uint32Array(img.data.buffer) };
+        _scratchPool.set(key, s);
+    }
+    return s;
+}
+
+// Persistent scatter-opts object + pre-warmed rotations array. The render
+// effect mutates these in place — no `{ rotations, flipH, ... }` literal
+// allocation per tick, no `.filter()`, no per-tick `[0]` fallback array.
+const _scatterOpts = { rotations: null, flipH: false, flipV: false, seed: 0 };
+const _rotArr = [];
+_rotArr.push(0, 0, 0, 0);   // pre-warm capacity to 4
+_rotArr.length = 0;         // reset — capacity stays
+
+
+// ─── Scene 02 · Seam Doctor boot ─────────────────────────────────────
+// Contexts
+const doctorRawCtx     = $doctorRaw.getContext('2d');
+const doctorBlendedCtx = $doctorBlended.getContext('2d');
+const doctorFinalCtx   = $doctorFinal.getContext('2d');
+
+// Persistent ImageData + Uint32 views for each band + the seamless motif itself.
+// All sizes fixed (motif is always 128×128, band tilings are constant).
+const _doctorRawImg     = doctorRawCtx.createImageData(256, 128);
+const _doctorRawU32     = new Uint32Array(_doctorRawImg.data.buffer);
+const _doctorBlendedImg = doctorBlendedCtx.createImageData(256, 128);
+const _doctorBlendedU32 = new Uint32Array(_doctorBlendedImg.data.buffer);
+const _doctorFinalImg   = doctorFinalCtx.createImageData(384, 256);
+const _doctorFinalU32   = new Uint32Array(_doctorFinalImg.data.buffer);
+const _seamlessMotifBuf = new Uint32Array(MOTIF_SIZE * MOTIF_SIZE);
+
+
+// ─── Scene 03 · Colorway Collection boot ─────────────────────────────
+// Six variant cells. Each cell holds a canvas (256×256 = 2×2 tiles of the
+// 128² motif), a palette swatch strip, and a label. Persistent ImageData
+// + U32 view per cell so recolor writes go directly to putImageData source.
+const VARIANT_COUNT = 6;
+const MAX_PALETTE_K = 7;
+const COLLECTION_TILE_SIZE = MOTIF_SIZE * 2;   // 256
+
+const _variantCells = [];
+for (let i = 0; i < VARIANT_COUNT; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'variant-cell';
+    const canvas = document.createElement('canvas');
+    canvas.className = 'variant-canvas';
+    canvas.width = COLLECTION_TILE_SIZE;
+    canvas.height = COLLECTION_TILE_SIZE;
+    const swatchStrip = document.createElement('div');
+    swatchStrip.className = 'variant-swatches';
+    // Pre-create max-K swatches inside the strip — CSS layout will fill/hide.
+    const swatches = [];
+    for (let k = 0; k < MAX_PALETTE_K; k++) {
+        const sw = document.createElement('span');
+        sw.className = 'swatch';
+        swatchStrip.appendChild(sw);
+        swatches.push(sw);
+    }
+    const label = document.createElement('div');
+    label.className = 'variant-label';
+    label.textContent = 'variant ' + (i + 1);
+    cell.appendChild(canvas);
+    cell.appendChild(swatchStrip);
+    cell.appendChild(label);
+    $collectionGrid.appendChild(cell);
+
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(COLLECTION_TILE_SIZE, COLLECTION_TILE_SIZE);
+    const u32 = new Uint32Array(img.data.buffer);
+    _variantCells.push({ cell, canvas, ctx, img, u32, swatches, label });
+}
+
+// Tiled-base buffer — the motif tiled at the current collection layout, in
+// input format for remapPixelsToPalette (which wants Uint8ClampedArray of
+// RGBA). We fill a persistent Uint32 view, then reuse `.buffer` as the
+// Uint8ClampedArray view.
+const _tiledBaseU32 = new Uint32Array(COLLECTION_TILE_SIZE * COLLECTION_TILE_SIZE);
+const _tiledBaseU8  = new Uint8ClampedArray(_tiledBaseU32.buffer);
+const _tiledBasePixelCount = COLLECTION_TILE_SIZE * COLLECTION_TILE_SIZE;
+
+// Per-variant palette OKLCH scratch (packed as Float32Array of triples
+// {l, c, h}) — one Float32Array per variant, sized to MAX_PALETTE_K.
+const _variantPaletteLch = [];
+for (let i = 0; i < VARIANT_COUNT; i++) {
+    _variantPaletteLch.push(new Float32Array(MAX_PALETTE_K * 3));
+}
+
+// CVD substitution table for display simulation. Same technique as the
+// Recolorway demo — after remap outputs recolored pixels, build a small
+// (realU32 → simulatedU32) map keyed on the palette's packed U32s.
+const _cvdSubReal = new Uint32Array(MAX_PALETTE_K);
+const _cvdSubSim  = new Uint32Array(MAX_PALETTE_K);
+const _cvdScratch3 = new Float32Array(3);
+
+// Reusable OKLCH object for swatch coloring under CVD simulation. Written
+// in place and passed straight to `toHex`. Previously the render effect
+// allocated 30 `{l, c, h}` literals per Scene 03 frame during CVD-active
+// drag — this eliminates them all.
+const _swatchScratch = { l: 0, c: 0, h: 0 };
+
+// Pre-computed tier class strings for score displays. `'score-v tier-' +
+// tier` and `'indicator tier-' + tier` were concatenated at every score
+// update — now looked up from a frozen table.
+const _TIER_SCORE_CLASS = Object.freeze({
+    good: 'score-v tier-good',
+    warn: 'score-v tier-warn',
+    bad:  'score-v tier-bad'
+});
+const _TIER_INDICATOR_CLASS = Object.freeze({
+    good: 'indicator tier-good',
+    warn: 'indicator tier-warn',
+    bad:  'indicator tier-bad'
+});
+
+/**
+ * Axis-collapse CVD simulation in OKLab space. Matches the semantics used
+ * inside hueforge's `auditColorways` so the visible display and the audit
+ * warnings agree.
+ */
+function simulateOklch(l, c, h, mode, out) {
+    const hR = h * RAD_PER_DEG;
+    let a = c * Math.cos(hR);
+    let b = c * Math.sin(hR);
+    if (mode === 'protanopia' || mode === 'deuteranopia') a *= 0.15;
+    else if (mode === 'tritanopia')                        b *= 0.15;
+    out[0] = l;
+    out[1] = Math.sqrt(a * a + b * b);
+    let hDeg = Math.atan2(b, a) * DEG_PER_RAD;
+    if (hDeg < 0) hDeg += 360;
+    out[2] = hDeg;
+}
+function isCvdSimActive(m) {
+    return m === 'protanopia' || m === 'deuteranopia' || m === 'tritanopia';
+}
+function tierFor(score) {
+    if (score < 0.02) return 'good';
+    if (score < 0.15) return 'warn';
+    return 'bad';
+}
+
+
+// Cache DOM lists for Scene 02/03 pickers (same pattern as Scene 01).
+const _doctorMotifBtns     = Array.from($doctorMotifPicker.querySelectorAll('button'));
+const _collectionMotifBtns = Array.from($collectionMotifPicker.querySelectorAll('button'));
+const _collectionLayoutBtns = Array.from($collectionLayoutPicker.querySelectorAll('button'));
+
+// Score-cell DOM refs — pre-cached for the score effects to avoid
+// querySelectorAll on every tick.
+function collectScoreCells(container) {
+    return {
+        h: container.querySelector('[data-k="h"]'),
+        v: container.querySelector('[data-k="v"]'),
+        o: container.querySelector('[data-k="o"]'),
+        i: container.querySelector('[data-k="i"]')
+    };
+}
+const _rawScoreCells     = collectScoreCells($doctorRawScore);
+const _blendedScoreCells = collectScoreCells($doctorBlendedScore);
+
+
+// ─── Scene 04 · Engine Bench boot ─────────────────────────────────────
+// Persistent buffers for measurements — sized once, reused across every
+// bench run. Panel B's throughput sweep needs its own motif+output pairs
+// at each sweep size.
+
+const BENCH_LAYOUTS = Object.freeze(['grid', 'halfdrop', 'brick', 'mirror-x', 'mirror-y', 'mirror-xy', 'scatter']);
+const BENCH_SWEEP_SIZES = Object.freeze([64, 128, 256, 512]);
+const BENCH_MAX_ITERS = 500;
+
+// Frame-time scratch buffer for one measurement pass. Sized to the max
+// iteration count; individual measurements use `subarray(0, iters)` and
+// sort in place — one small view allocation per layout per bench run.
+const _frameTimeBuffer = new Float64Array(BENCH_MAX_ITERS);
+
+// Panel B sweep motifs — deterministic gradient fills, one per size.
+const _benchSweepMotifs = BENCH_SWEEP_SIZES.map(s => {
+    const buf = new Uint32Array(s * s);
+    for (let y = 0; y < s; y++) {
+        for (let x = 0; x < s; x++) {
+            const r = (x * 255 / s) | 0;
+            const g = (y * 255 / s) | 0;
+            buf[y * s + x] = (0xff << 24) | (128 << 16) | (g << 8) | r;
+        }
+    }
+    return buf;
+});
+// Panel B sweep outputs — 1-tile output at each size (isolates per-pixel
+// cost from tile count).
+const _benchSweepOuts = BENCH_SWEEP_SIZES.map(s => new Uint32Array(s * s));
+
+// Panel C heap-tracker rolling buffer + sample index.
+const BENCH_HEAP_SAMPLES = 200;
+const _benchHeapSamples = new Float32Array(BENCH_HEAP_SAMPLES);
+let _benchHeapCount = 0;
+
+// Per-layout results — Map keyed by layout name.
+const _benchResults = new Map();
+
+// Panel B / D data holders.
+let _benchSweepData = null;      // { sizes: [], throughputs: [] }
+let _benchVsNaiveData = null;    // { patternforge: ms, naive: ms }
+
+// Bench-scatter opts — fixed config for measuring scatter kernel time.
+const _benchScatterRots = [0, 180];
+const _benchScatterOpts = { rotations: _benchScatterRots, flipH: false, flipV: false, seed: 42 };
+
+// Chart canvas contexts (cached once).
+const _benchCtxA = $benchPanelA.getContext('2d');
+const _benchCtxB = $benchPanelB.getContext('2d');
+const _benchCtxC = $benchPanelC.getContext('2d');
+const _benchCtxD = $benchPanelD.getContext('2d');
+
+// ─── Kernel dispatch (bench harness) ─────────────────────────────────
+function runOneKernel(layout, motifU32, mw, mh, outArr, tilesX, tilesY) {
+    switch (layout) {
+        case 'grid':      tileMotifU32(motifU32, mw, mh, outArr, tilesX, tilesY); return;
+        case 'halfdrop':  tileMotifHalfdropU32(motifU32, mw, mh, outArr, tilesX, tilesY, 0.5); return;
+        case 'brick':     tileMotifBrickU32(motifU32, mw, mh, outArr, tilesX, tilesY, 0.5); return;
+        case 'mirror-x':  tileMotifMirrorXU32(motifU32, mw, mh, outArr, tilesX, tilesY); return;
+        case 'mirror-y':  tileMotifMirrorYU32(motifU32, mw, mh, outArr, tilesX, tilesY); return;
+        case 'mirror-xy': tileMotifMirrorXYU32(motifU32, mw, mh, outArr, tilesX, tilesY); return;
+        case 'scatter':   tileMotifScatterU32(motifU32, mw, mh, outArr, tilesX, tilesY, _benchScatterOpts); return;
+    }
+}
+
+/** Naïve reference — modular arithmetic per pixel. Slower than the
+ *  row-strided kernel; useful only for Panel D comparison. */
+function tileMotifU32Naive(motifU32, motifW, motifH, outU32, tilesX, tilesY) {
+    const outW = motifW * tilesX;
+    const outH = motifH * tilesY;
+    for (let y = 0; y < outH; y++) {
+        const my = y % motifH;
+        const srcRow = my * motifW;
+        const dstRow = y * outW;
+        for (let x = 0; x < outW; x++) {
+            outU32[dstRow + x] = motifU32[srcRow + (x % motifW)];
+        }
+    }
+}
+
+/** Measure one layout at the standard 128² × 4×4 workload. */
+function measureLayout(layout, iters) {
+    const motifU32 = _motifsU32.geometric;
+    const mw = MOTIF_SIZE, mh = MOTIF_SIZE;
+    // Warm-up (already pre-warmed at boot, but a few more here helps)
+    for (let i = 0; i < 3; i++) runOneKernel(layout, motifU32, mw, mh, outU32, 4, 4);
+    for (let i = 0; i < iters; i++) {
+        const t0 = performance.now();
+        runOneKernel(layout, motifU32, mw, mh, outU32, 4, 4);
+        _frameTimeBuffer[i] = performance.now() - t0;
+    }
+    return computeStats(_frameTimeBuffer, iters);
+}
+
+function computeStats(buffer, n) {
+    const view = buffer.subarray(0, n);   // one small view alloc per call
+    view.sort();
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += view[i];
+    return {
+        p50:  view[Math.floor(n * 0.50)],
+        p95:  view[Math.floor(n * 0.95)],
+        p99:  view[Math.floor(n * 0.99)],
+        mean: sum / n,
+        min:  view[0],
+        max:  view[n - 1],
+        n
+    };
+}
+
+/** Measure throughput of grid layout at each sweep size. */
+function measureThroughputSweep() {
+    const throughputs = new Float64Array(BENCH_SWEEP_SIZES.length);
+    for (let i = 0; i < BENCH_SWEEP_SIZES.length; i++) {
+        const size = BENCH_SWEEP_SIZES[i];
+        const motif = _benchSweepMotifs[i];
+        const out   = _benchSweepOuts[i];
+        // Warm-up
+        for (let w = 0; w < 3; w++) tileMotifU32(motif, size, size, out, 1, 1);
+        const iters = size >= 512 ? 20 : (size >= 256 ? 50 : 100);
+        const t0 = performance.now();
+        for (let it = 0; it < iters; it++) {
+            tileMotifU32(motif, size, size, out, 1, 1);
+        }
+        const dt = performance.now() - t0;
+        // Mpx/s = (size² pixels × iters) / (dt ms × 1000) = size² × iters / dt / 1000
+        throughputs[i] = (size * size * iters) / (dt * 1000);
+    }
+    return { sizes: BENCH_SWEEP_SIZES, throughputs };
+}
+
+/** Measure patternforge vs naïve for grid layout at the standard workload. */
+function measureVsNaive(iters) {
+    const motifU32 = _motifsU32.geometric;
+    const mw = MOTIF_SIZE, mh = MOTIF_SIZE;
+    // Warm both
+    for (let i = 0; i < 3; i++) {
+        tileMotifU32(motifU32, mw, mh, outU32, 4, 4);
+        tileMotifU32Naive(motifU32, mw, mh, outU32, 4, 4);
+    }
+    // Patternforge
+    const t0 = performance.now();
+    for (let i = 0; i < iters; i++) tileMotifU32(motifU32, mw, mh, outU32, 4, 4);
+    const t1 = performance.now();
+    // Naïve
+    for (let i = 0; i < iters; i++) tileMotifU32Naive(motifU32, mw, mh, outU32, 4, 4);
+    const t2 = performance.now();
+    return {
+        patternforge: (t1 - t0) / iters,
+        naive:        (t2 - t1) / iters
+    };
+}
+
+// ─── Chart draw functions ────────────────────────────────────────────
+const _CHART_BG    = '#07090d';
+const _CHART_GRID  = 'rgba(255, 255, 255, 0.08)';
+const _CHART_TEXT  = '#8b8d94';
+const _CHART_TEXT2 = '#d8d6d2';
+const _CHART_LINE_FONT = '9px "JetBrains Mono", monospace';
+const _CHART_LABEL_FONT = '10px "JetBrains Mono", monospace';
+const _CHART_BIG_FONT = '12px "JetBrains Mono", monospace';
+
+function drawPanelA() {
+    const ctx = _benchCtxA;
+    const w = $benchPanelA.width, h = $benchPanelA.height;
+    ctx.fillStyle = _CHART_BG;
+    ctx.fillRect(0, 0, w, h);
+
+    // Determine scale from worst p99 across measured layouts.
+    let maxT = 1;
+    for (const r of _benchResults.values()) if (r.p99 > maxT) maxT = r.p99;
+    maxT = Math.max(maxT, 1);
+
+    const padL = 90, padR = 60, padT = 6, padB = 6;
+    const plotW = w - padL - padR;
+    const rowH = (h - padT - padB) / BENCH_LAYOUTS.length;
+
+    // 16.6 ms reference line ONLY if it fits in the visible range
+    if (maxT > 8) {
+        const x16 = padL + (16.6 / maxT) * plotW;
+        if (x16 < padL + plotW) {
+            ctx.strokeStyle = '#f5b942';
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(x16, padT);
+            ctx.lineTo(x16, h - padB);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#f5b942';
+            ctx.font = _CHART_LINE_FONT;
+            ctx.fillText('60fps', x16 + 4, padT + 10);
+        }
+    }
+
+    for (let i = 0; i < BENCH_LAYOUTS.length; i++) {
+        const layout = BENCH_LAYOUTS[i];
+        const r = _benchResults.get(layout);
+        const y = padT + i * rowH;
+
+        ctx.fillStyle = _CHART_TEXT;
+        ctx.font = _CHART_LABEL_FONT;
+        ctx.textAlign = 'right';
+        ctx.fillText(layout, padL - 8, y + rowH * 0.65);
+        ctx.textAlign = 'start';
+
+        if (!r) {
+            ctx.fillStyle = _CHART_TEXT;
+            ctx.font = _CHART_LINE_FONT;
+            ctx.fillText('—', padL + 4, y + rowH * 0.65);
+            continue;
+        }
+        const barW = (r.p50 / maxT) * plotW;
+        const barH = rowH * 0.5;
+        const barY = y + (rowH - barH) / 2;
+        ctx.fillStyle = '#5fe39f';
+        ctx.fillRect(padL, barY, barW, barH);
+
+        // p99 whisker
+        const w99 = padL + (r.p99 / maxT) * plotW;
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(w99, barY - 1);
+        ctx.lineTo(w99, barY + barH + 1);
+        ctx.stroke();
+
+        ctx.fillStyle = _CHART_TEXT2;
+        ctx.font = _CHART_LINE_FONT;
+        ctx.fillText(r.p50.toFixed(3), padL + barW + 4, barY + barH * 0.7);
+    }
+}
+
+function drawPanelB() {
+    const ctx = _benchCtxB;
+    const w = $benchPanelB.width, h = $benchPanelB.height;
+    ctx.fillStyle = _CHART_BG;
+    ctx.fillRect(0, 0, w, h);
+    if (!_benchSweepData) {
+        ctx.fillStyle = _CHART_TEXT;
+        ctx.font = _CHART_LABEL_FONT;
+        ctx.textAlign = 'center';
+        ctx.fillText('sweep pending…', w / 2, h / 2);
+        ctx.textAlign = 'start';
+        return;
+    }
+    const { sizes, throughputs } = _benchSweepData;
+    let maxT = 0;
+    for (let i = 0; i < throughputs.length; i++) if (throughputs[i] > maxT) maxT = throughputs[i];
+    maxT *= 1.15;
+
+    const padL = 56, padR = 20, padT = 16, padB = 28;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    // Grid lines (5 horizontal)
+    ctx.strokeStyle = _CHART_GRID;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i <= 4; i++) {
+        const y = padT + (plotH / 4) * i;
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+    }
+    ctx.stroke();
+
+    // Line + dots
+    ctx.strokeStyle = '#5fe39f';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < sizes.length; i++) {
+        const x = padL + (plotW / (sizes.length - 1)) * i;
+        const y = padT + plotH - (throughputs[i] / maxT) * plotH;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#5fe39f';
+    for (let i = 0; i < sizes.length; i++) {
+        const x = padL + (plotW / (sizes.length - 1)) * i;
+        const y = padT + plotH - (throughputs[i] / maxT) * plotH;
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = _CHART_TEXT2;
+        ctx.font = _CHART_LINE_FONT;
+        ctx.textAlign = 'center';
+        ctx.fillText(throughputs[i].toFixed(0), x, y - 6);
+        ctx.fillStyle = '#5fe39f';
+    }
+    ctx.textAlign = 'start';
+
+    // X labels
+    ctx.fillStyle = _CHART_TEXT;
+    ctx.font = _CHART_LINE_FONT;
+    ctx.textAlign = 'center';
+    for (let i = 0; i < sizes.length; i++) {
+        const x = padL + (plotW / (sizes.length - 1)) * i;
+        ctx.fillText(sizes[i] + '²', x, h - 10);
+    }
+    ctx.textAlign = 'start';
+
+    // Y labels
+    ctx.fillText(maxT.toFixed(0) + ' Mpx/s', 4, padT + 4);
+    ctx.fillText('0', 4, padT + plotH + 2);
+}
+
+function drawPanelC() {
+    const ctx = _benchCtxC;
+    const w = $benchPanelC.width, h = $benchPanelC.height;
+    ctx.fillStyle = _CHART_BG;
+    ctx.fillRect(0, 0, w, h);
+    if (!performance.memory) {
+        ctx.fillStyle = _CHART_TEXT;
+        ctx.font = _CHART_LABEL_FONT;
+        ctx.textAlign = 'center';
+        ctx.fillText('performance.memory not exposed', w / 2, h / 2 - 8);
+        ctx.font = _CHART_LINE_FONT;
+        ctx.fillText('(Chromium-only API)', w / 2, h / 2 + 8);
+        ctx.textAlign = 'start';
+        return;
+    }
+    if (_benchHeapCount < 2) {
+        ctx.fillStyle = _CHART_TEXT;
+        ctx.font = _CHART_LABEL_FONT;
+        ctx.textAlign = 'center';
+        ctx.fillText('heap trace collects during bench…', w / 2, h / 2);
+        ctx.textAlign = 'start';
+        return;
+    }
+    let mn = Infinity, mx = -Infinity;
+    for (let i = 0; i < _benchHeapCount; i++) {
+        const v = _benchHeapSamples[i];
+        if (v < mn) mn = v;
+        if (v > mx) mx = v;
+    }
+    const range = Math.max(mx - mn, 1024); // never plot on a sub-KB range
+
+    const padL = 68, padR = 16, padT = 16, padB = 20;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    ctx.strokeStyle = '#5fe39f';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < _benchHeapCount; i++) {
+        const x = padL + (plotW / Math.max(1, _benchHeapCount - 1)) * i;
+        const y = padT + plotH - ((_benchHeapSamples[i] - mn) / range) * plotH;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = _CHART_TEXT;
+    ctx.font = _CHART_LINE_FONT;
+    ctx.fillText((mx / 1048576).toFixed(2) + ' MB', 4, padT + 4);
+    ctx.fillText((mn / 1048576).toFixed(2) + ' MB', 4, padT + plotH + 2);
+    ctx.fillText('Δ ' + (range / 1024).toFixed(0) + ' KB · samples ' + _benchHeapCount, 4, h - 6);
+}
+
+function drawPanelD() {
+    const ctx = _benchCtxD;
+    const w = $benchPanelD.width, h = $benchPanelD.height;
+    ctx.fillStyle = _CHART_BG;
+    ctx.fillRect(0, 0, w, h);
+    if (!_benchVsNaiveData) {
+        ctx.fillStyle = _CHART_TEXT;
+        ctx.font = _CHART_LABEL_FONT;
+        ctx.textAlign = 'center';
+        ctx.fillText('run bench to measure…', w / 2, h / 2);
+        ctx.textAlign = 'start';
+        return;
+    }
+    const d = _benchVsNaiveData;
+    const maxT = Math.max(d.patternforge, d.naive) * 1.25;
+    const padL = 30, padR = 30;
+    const barW_full = w - padL - padR;
+    const barH = 42;
+
+    ctx.fillStyle = _CHART_TEXT;
+    ctx.font = _CHART_LABEL_FONT;
+    ctx.fillText('patternforge kernel', padL, 30);
+    ctx.fillStyle = '#5fe39f';
+    ctx.fillRect(padL, 40, barW_full * (d.patternforge / maxT), barH);
+    ctx.fillStyle = _CHART_TEXT2;
+    ctx.font = _CHART_LINE_FONT;
+    ctx.fillText(d.patternforge.toFixed(4) + ' ms', padL + 4, 40 + barH + 12);
+
+    ctx.fillStyle = _CHART_TEXT;
+    ctx.font = _CHART_LABEL_FONT;
+    ctx.fillText('naïve modular loop', padL, 120);
+    ctx.fillStyle = '#f87171';
+    ctx.fillRect(padL, 130, barW_full * (d.naive / maxT), barH);
+    ctx.fillStyle = _CHART_TEXT2;
+    ctx.font = _CHART_LINE_FONT;
+    ctx.fillText(d.naive.toFixed(4) + ' ms', padL + 4, 130 + barH + 12);
+
+    const ratio = d.naive / d.patternforge;
+    ctx.fillStyle = '#f5b942';
+    ctx.font = _CHART_BIG_FONT;
+    ctx.textAlign = 'right';
+    ctx.fillText(ratio.toFixed(1) + '× faster', w - 8, h - 8);
+    ctx.textAlign = 'start';
+}
+
+
+// ─── JIT pre-warm ────────────────────────────────────────────────────
+// Call every kernel a handful of times against real buffers before any
+// signal or effect exists. V8 tiers up from interpreter → Sparkplug for
+// tight typed-array loops in a few thousand iterations, but even ~5 calls
+// eliminates the interpreter warm-up jitter that would otherwise show up
+// as a spike on Scene 01's first paint.
+(() => {
+    const motif = _motifsU32.geometric;
+    for (let i = 0; i < 5; i++) {
+        tileMotifU32(motif, MOTIF_SIZE, MOTIF_SIZE, outU32, 4, 4);
+        tileMotifHalfdropU32(motif, MOTIF_SIZE, MOTIF_SIZE, outU32, 4, 4, 0.5);
+        tileMotifBrickU32(motif, MOTIF_SIZE, MOTIF_SIZE, outU32, 4, 4, 0.5);
+        tileMotifMirrorXU32(motif, MOTIF_SIZE, MOTIF_SIZE, outU32, 4, 4);
+        tileMotifMirrorYU32(motif, MOTIF_SIZE, MOTIF_SIZE, outU32, 4, 4);
+        tileMotifMirrorXYU32(motif, MOTIF_SIZE, MOTIF_SIZE, outU32, 4, 4);
+        tileMotifScatterU32(motif, MOTIF_SIZE, MOTIF_SIZE, outU32, 4, 4, _benchScatterOpts);
+    }
+    // Seed Panel B while we're already warm.
+    _benchSweepData = measureThroughputSweep();
+})();
+
+// ─── Reactive state (lite-signal) ─────────────────────────────────────
+const currentMotifName = signal('geometric');
+const currentLayout    = signal('grid');
+const tilesX           = signal(4);
+const tilesY           = signal(4);
+const offsetFrac       = signal(0.5);
+const scatterSeed      = signal(42);
+const scatterRotations = signal([0, 180]);   // Uint32Array is overkill; small array fine
+const scatterFlipH     = signal(false);
+const scatterFlipV     = signal(false);
+
+// Derived signals
+const currentMotif = computed(() => _motifs[currentMotifName()]);
+const isSquareMotif = computed(() => {
+    const m = currentMotif();
+    return m && m.width === m.height;
+});
+
+
+// ─── Scene 02 signals + computeds ─────────────────────────────────────
+const bandFrac = signal(0.1);
+
+// Seamless-motif version signal — bumped every time the effect below
+// writes fresh pixels to `_seamlessMotifBuf`. Downstream effects
+// subscribe to THIS (a primitive number) instead of a computed returning
+// the buffer reference — which was silently no-oping because lite-signal
+// uses Object.is equality and the reference never changed.
+const seamlessVersion = signal(0);
+effect(() => {
+    const motif = currentMotif();
+    if (!motif) return;
+    const motifU32 = _motifsU32[currentMotifName()];
+    makeMotifSeamlessU32(motifU32, motif.width, motif.height, _seamlessMotifBuf, bandFrac());
+    seamlessVersion.set(seamlessVersion.peek() + 1);
+});
+
+// Scores. Both are lightweight (16k pixel edge walks); safe to run per
+// motif/seamless change.
+const rawScore = computed(() => {
+    const motif = currentMotif();
+    if (!motif) return null;
+    return seamlessScore(_motifsU32[currentMotifName()], motif.width, motif.height);
+});
+const blendedScore = computed(() => {
+    seamlessVersion();   // subscribe — re-run when buffer updates
+    const m = currentMotif();
+    if (!m) return null;
+    return seamlessScore(_seamlessMotifBuf, m.width, m.height);
+});
+
+
+// ─── Scene 03 signals + computeds ─────────────────────────────────────
+const collectionLayout = signal('grid');
+const paletteK         = signal(5);
+const colorwaySeed     = signal(42);
+const cvdMode          = signal('none');
+
+// Extracted master palette from the current motif. Runs on motif / K change.
+const masterPalette = computed(() => {
+    const motif = currentMotif();
+    if (!motif) return null;
+    return extractPaletteWithWeights(motif, paletteK());
+});
+
+// Six colorway variants generated from the master palette. Runs on
+// master / seed change.
+const colorwayVariants = computed(() => {
+    const mp = masterPalette();
+    if (!mp) return null;
+    const master = mp.map(s => s.color);
+    return createColorways(master, {
+        count: VARIANT_COUNT,
+        seed: colorwaySeed()
+    });
+});
+
+// CVD audit for the collection. Runs on variants / cvdMode change.
+const collectionAudit = computed(() => {
+    const cws = colorwayVariants();
+    if (!cws || cws.length === 0) return null;
+    return auditColorways(cws, { cvd: cvdMode(), collisionThreshold: 0.02 });
+});
+
+// Tiled base — the motif tiled at collectionLayout into _tiledBaseU32.
+// Fixed 2×2 tile count. Scatter isn't offered in this scene; grid is used
+// as the fallback if `currentLayout` (shared) happens to be 'scatter'.
+const tiledBase = computed(() => {
+    const motif = currentMotif();
+    if (!motif) return null;
+    const motifU32 = _motifsU32[currentMotifName()];
+    const mw = motif.width, mh = motif.height;
+    let layout = collectionLayout();
+    if (layout === 'scatter') layout = 'grid';
+    switch (layout) {
+        case 'grid':      tileMotifU32(motifU32, mw, mh, _tiledBaseU32, 2, 2); break;
+        case 'halfdrop':  tileMotifHalfdropU32(motifU32, mw, mh, _tiledBaseU32, 2, 2, offsetFrac()); break;
+        case 'brick':     tileMotifBrickU32(motifU32, mw, mh, _tiledBaseU32, 2, 2, offsetFrac()); break;
+        case 'mirror-x':  tileMotifMirrorXU32(motifU32, mw, mh, _tiledBaseU32, 2, 2); break;
+        case 'mirror-y':  tileMotifMirrorYU32(motifU32, mw, mh, _tiledBaseU32, 2, 2); break;
+        case 'mirror-xy': tileMotifMirrorXYU32(motifU32, mw, mh, _tiledBaseU32, 2, 2); break;
+        default:          tileMotifU32(motifU32, mw, mh, _tiledBaseU32, 2, 2);
+    }
+    return _tiledBaseU32;
+});
+
+
+// ─── Scene 04 signals ────────────────────────────────────────────────
+const benchIterations = signal(200);
+const benchIsRunning  = signal(false);
+const benchProgress   = signal(0);              // 0..1 for progress bar
+const benchVersionA   = signal(0);              // bump to force Panel A redraw
+const benchVersionB   = signal(1);              // Panel B seeded at boot, version starts at 1
+const benchVersionC   = signal(0);
+const benchVersionD   = signal(0);
+
+// ─── Perf tracking (EMA + throughput) ─────────────────────────────────
+let frameTimeEMA = 0;
+let framesSinceLastUpdate = 0;
+let lastUiUpdate = 0;
+let lastPixels = 0;
+
+function recordFrame(ms, pixelCount) {
+    frameTimeEMA = frameTimeEMA === 0 ? ms : (frameTimeEMA * 0.85 + ms * 0.15);
+    framesSinceLastUpdate++;
+    lastPixels = pixelCount;
+    const now = performance.now();
+    if (now - lastUiUpdate > 200) {
+        const msText = frameTimeEMA.toFixed(2) + ' ms';
+        const throughput = frameTimeEMA > 0 ? (pixelCount / (frameTimeEMA * 1000)) : 0;
+        const thrText = throughput.toFixed(1) + ' Mpx/s';
+        const pxText = (pixelCount / 1000).toFixed(1) + 'k';
+        // Multiple sites read the same numbers — batch via textContent only.
+        $studioFrameTime.textContent = msText;
+        $studioThroughput.textContent = thrText;
+        $mFrame.textContent = msText;
+        $mThroughput.textContent = thrText;
+        $mPixels.textContent = pxText;
+        $telFrame.textContent = msText;
+        $telThroughput.textContent = thrText;
+        framesSinceLastUpdate = 0;
+        lastUiUpdate = now;
+    }
+}
+
+// ─── Main render effect ───────────────────────────────────────────────
+// Reads: currentMotif, currentLayout, tilesX, tilesY, offsetFrac,
+//        scatterSeed, scatterRotations, scatterFlipH, scatterFlipV.
+// Writes: outImage (via putImageData) + telemetry text.
+effect(() => {
+    const motif = currentMotif();
+    if (!motif) return;   // motifs not built yet at very first tick
+
+    const layout = currentLayout();
+    const tx = tilesX();
+    const ty = tilesY();
+    const mw = motif.width;
+    const mh = motif.height;
+
+    // Cached Uint32 view — no per-tick allocation. See _motifsU32 at boot.
+    const motifU32 = _motifsU32[currentMotifName()];
+
+    // Output size for the current tile count. The scratch pool amortizes
+    // ImageData allocation across all (w, h) combinations the user hits
+    // during a drag — first use allocates, subsequent uses are lookups.
+    const requiredW = mw * tx;
+    const requiredH = mh * ty;
+    const scratch = _getScratch(requiredW, requiredH);
+    const scratchU32 = scratch.u32;
+    const scratchImg = scratch.img;
+
+    const t0 = performance.now();
+
+    try {
+        switch (layout) {
+            case 'grid':
+                tileMotifU32(motifU32, mw, mh, scratchU32, tx, ty);
+                break;
+            case 'halfdrop':
+                tileMotifHalfdropU32(motifU32, mw, mh, scratchU32, tx, ty, offsetFrac());
+                break;
+            case 'brick':
+                tileMotifBrickU32(motifU32, mw, mh, scratchU32, tx, ty, offsetFrac());
+                break;
+            case 'mirror-x':
+                tileMotifMirrorXU32(motifU32, mw, mh, scratchU32, tx, ty);
+                break;
+            case 'mirror-y':
+                tileMotifMirrorYU32(motifU32, mw, mh, scratchU32, tx, ty);
+                break;
+            case 'mirror-xy':
+                tileMotifMirrorXYU32(motifU32, mw, mh, scratchU32, tx, ty);
+                break;
+            case 'scatter': {
+                // Filter rotations to those valid for this motif shape,
+                // in place into the pre-warmed _rotArr buffer.
+                const src = scatterRotations();
+                const square = isSquareMotif();
+                _rotArr.length = 0;
+                for (let i = 0; i < src.length; i++) {
+                    const r = src[i];
+                    if (square || r === 0 || r === 180) _rotArr.push(r);
+                }
+                if (_rotArr.length === 0) _rotArr.push(0);
+                // Mutate the persistent scatter-opts object — no literal
+                // object allocation per tick.
+                _scatterOpts.rotations = _rotArr;
+                _scatterOpts.flipH    = scatterFlipH();
+                _scatterOpts.flipV    = scatterFlipV();
+                _scatterOpts.seed     = scatterSeed();
+                tileMotifScatterU32(motifU32, mw, mh, scratchU32, tx, ty, _scatterOpts);
+                break;
+            }
+        }
+    } catch (err) {
+        console.error('[patternforge]', err);
+        return;
+    }
+    const t1 = performance.now();
+
+    // Blit to the primary canvas. Resize on the fast path only if we're
+    // rendering a non-default size — canvas resize is a metadata op but
+    // it clears the backing store, so skip it when nothing changed.
+    if (scratch.u32 === outU32) {
+        if ($studioCanvas.width !== OUT_W)  $studioCanvas.width  = OUT_W;
+        if ($studioCanvas.height !== OUT_H) $studioCanvas.height = OUT_H;
+        studioCtx.putImageData(outImage, 0, 0);
+    } else {
+        if ($studioCanvas.width !== requiredW)  $studioCanvas.width  = requiredW;
+        if ($studioCanvas.height !== requiredH) $studioCanvas.height = requiredH;
+        studioCtx.putImageData(scratchImg, 0, 0);
+    }
+
+    recordFrame(t1 - t0, requiredW * requiredH);
+});
+
+// Layout name / tile count overlay effect
+effect(() => {
+    $studioLayoutName.textContent = currentLayout().toUpperCase();
+    const tx = tilesX(), ty = tilesY();
+    $studioTileCount.textContent = tx + ' × ' + ty + ' = ' + (tx * ty) + ' tiles';
+    $telLayout.textContent = currentLayout();
+    $telTiles.textContent = tx + ' × ' + ty;
+});
+
+// Motif-name overlay + thumbnail. Uses the pre-allocated _offscreenCanvas
+// as intermediate — putImageData to it at native motif size, then
+// drawImage from it to the visible thumbnail (hardware-scaled). Zero
+// promise allocation, zero ImageBitmap object, synchronous — no race
+// window during rapid motif switching.
+effect(() => {
+    const name = currentMotifName();
+    const motif = currentMotif();
+    if (!motif) return;
+    const label = name + ' · ' + motif.width + ' × ' + motif.height;
+    $studioMotifName.textContent = label;
+    $telMotif.textContent = label;
+    _offscreenCtx.putImageData(motif, 0, 0);
+    thumbCtx.clearRect(0, 0, $studioThumb.width, $studioThumb.height);
+    thumbCtx.drawImage(_offscreenCanvas, 0, 0, $studioThumb.width, $studioThumb.height);
+});
+
+// Slider labels (fast text updates only; the render effect handles drawing)
+effect(() => {
+    $vTilesX.textContent = tilesX();
+});
+effect(() => {
+    $vTilesY.textContent = tilesY();
+});
+effect(() => {
+    $vOffset.textContent = offsetFrac().toFixed(2);
+});
+effect(() => {
+    $vSeed.textContent = scatterSeed();
+});
+
+// Layout param visibility — halfdrop/brick show offsetFrac; scatter shows its params.
+effect(() => {
+    const l = currentLayout();
+    const showOffset = (l === 'halfdrop' || l === 'brick');
+    $fieldOffset.classList.toggle('hidden', !showOffset);
+    $scatterParams.classList.toggle('hidden', l !== 'scatter');
+});
+
+// Layout picker button state
+effect(() => {
+    const l = currentLayout();
+    for (let i = 0; i < _layoutBtns.length; i++) {
+        const btn = _layoutBtns[i];
+        btn.classList.toggle('primary', btn.dataset.layout === l);
+    }
+    // Layout legend at bottom-left of stage
+    for (let i = 0; i < _legendChips.length; i++) {
+        const chip = _legendChips[i];
+        chip.setAttribute('aria-current', chip.dataset.layout === l ? 'true' : 'false');
+    }
+});
+
+// Motif picker button state
+effect(() => {
+    const n = currentMotifName();
+    for (let i = 0; i < _motifBtns.length; i++) {
+        const btn = _motifBtns[i];
+        btn.classList.toggle('primary', btn.dataset.motif === n);
+    }
+});
+
+// Scatter rotation availability — disable 90/270 on non-square motifs
+effect(() => {
+    const square = isSquareMotif();
+    for (let i = 0; i < _rotChips.length; i++) {
+        const chip = _rotChips[i];
+        const rot = +chip.dataset.rot;
+        const requiresSquare = (rot === 90 || rot === 270);
+        chip.disabled = requiresSquare && !square;
+        if (requiresSquare && !square) {
+            chip.setAttribute('aria-pressed', 'false');
+        }
+    }
+    $rotationsHint.textContent = square
+        ? '90° / 270° available (motif is square).'
+        : '90° / 270° require a square motif; disabled.';
+});
+
+
+// ─── Scene 02 · Seam Doctor render ────────────────────────────────────
+// Subscribes to seamlessVersion (bumped by the seamless-update effect
+// AFTER it writes to _seamlessMotifBuf). That gives us a guaranteed
+// "the buffer is fresh" signal without depending on reference identity.
+effect(() => {
+    const motif = currentMotif();
+    if (!motif) return;
+    seamlessVersion();   // subscribe — re-run whenever the buffer is refreshed
+    const motifU32 = _motifsU32[currentMotifName()];
+    const mw = motif.width, mh = motif.height;
+
+    // Band 1 — raw motif, tiled 2×1 (256×128)
+    tileMotifU32(motifU32, mw, mh, _doctorRawU32, 2, 1);
+    doctorRawCtx.putImageData(_doctorRawImg, 0, 0);
+
+    // Band 2 — seamless motif, tiled 2×1 (256×128)
+    tileMotifU32(_seamlessMotifBuf, mw, mh, _doctorBlendedU32, 2, 1);
+    doctorBlendedCtx.putImageData(_doctorBlendedImg, 0, 0);
+
+    // Band 3 — seamless motif, tiled 3×2 (384×256)
+    tileMotifU32(_seamlessMotifBuf, mw, mh, _doctorFinalU32, 3, 2);
+    doctorFinalCtx.putImageData(_doctorFinalImg, 0, 0);
+});
+
+// Score display — raw
+effect(() => {
+    const s = rawScore();
+    if (!s) return;
+    _rawScoreCells.h.textContent = s.horizontal.toFixed(3);
+    _rawScoreCells.v.textContent = s.vertical.toFixed(3);
+    _rawScoreCells.o.textContent = s.overall.toFixed(3);
+    const tier = tierFor(s.overall);
+    _rawScoreCells.h.className = _TIER_SCORE_CLASS[tierFor(s.horizontal)];
+    _rawScoreCells.v.className = _TIER_SCORE_CLASS[tierFor(s.vertical)];
+    _rawScoreCells.o.className = _TIER_SCORE_CLASS[tier];
+    _rawScoreCells.i.className = _TIER_INDICATOR_CLASS[tier];
+});
+
+// Score display — blended
+effect(() => {
+    const s = blendedScore();
+    if (!s) return;
+    _blendedScoreCells.h.textContent = s.horizontal.toFixed(3);
+    _blendedScoreCells.v.textContent = s.vertical.toFixed(3);
+    _blendedScoreCells.o.textContent = s.overall.toFixed(3);
+    const tier = tierFor(s.overall);
+    _blendedScoreCells.h.className = _TIER_SCORE_CLASS[tierFor(s.horizontal)];
+    _blendedScoreCells.v.className = _TIER_SCORE_CLASS[tierFor(s.vertical)];
+    _blendedScoreCells.o.className = _TIER_SCORE_CLASS[tier];
+    _blendedScoreCells.i.className = _TIER_INDICATOR_CLASS[tier];
+});
+
+// Verdict tier text — now lives inside the RAW score panel as an extra
+// row (removed the colliding corner overlay). Colored by tier.
+effect(() => {
+    const s = rawScore();
+    if (!s) return;
+    const tier = tierFor(s.overall);
+    $doctorVerdictTier.textContent =
+        tier === 'good' ? '✓ imperceptible seam'
+      : tier === 'warn' ? '△ visible seam — apply blend'
+      :                   '× disruptive seam — apply blend';
+    $doctorVerdictTier.className = 'verdict-tier tier-' + tier;
+});
+
+// Slider label for bandFrac
+effect(() => {
+    $vBand.textContent = bandFrac().toFixed(2);
+});
+
+// Doctor motif-picker highlight
+effect(() => {
+    const n = currentMotifName();
+    for (let i = 0; i < _doctorMotifBtns.length; i++) {
+        _doctorMotifBtns[i].classList.toggle('primary', _doctorMotifBtns[i].dataset.motif === n);
+    }
+});
+
+
+// ─── Scene 03 · Colorway Collection render ────────────────────────────
+// The heart of the ecosystem story. For each of the 6 variants, recolor
+// the tiled base to that variant's palette, apply CVD simulation if active,
+// blit to the variant canvas, and paint the swatch strip.
+//
+// Runs on: currentMotif, currentMotifName, collectionLayout, offsetFrac,
+// colorwayVariants, cvdMode, collectionAudit.
+effect(() => {
+    const motif = currentMotif();
+    if (!motif) return;
+    const variants = colorwayVariants();
+    if (!variants || variants.length === 0) return;
+    const base = tiledBase();
+    if (!base) return;
+    const audit = collectionAudit();
+    const mode = cvdMode();
+    const simDisplay = isCvdSimActive(mode);
+    const px = _tiledBasePixelCount;
+    const warns = audit ? audit.cvdWarnings : null;
+
+    for (let vi = 0; vi < VARIANT_COUNT; vi++) {
+        const cell = _variantCells[vi];
+        if (vi >= variants.length) {
+            cell.cell.style.display = 'none';
+            continue;
+        }
+        cell.cell.style.display = '';
+        const palette = variants[vi];
+        const n = palette.length;
+
+        // Fill this variant's OKLCH palette Float32.
+        const lchBuf = _variantPaletteLch[vi];
+        for (let k = 0; k < n; k++) {
+            const c = palette[k];
+            const off = k * 3;
+            lchBuf[off]     = c.l;
+            lchBuf[off + 1] = c.c;
+            lchBuf[off + 2] = c.h;
+        }
+
+        // Recolor tiled base to variant palette. Uses persistent _REMAP_OPTS.
+        remapPixelsToPalette(_tiledBaseU8, lchBuf, cell.u32, px, n, _REMAP_OPTS);
+
+        // CVD display simulation: build a palette-substitution table
+        // (real u32 → simulated u32) and rewrite pixels through it.
+        // Same technique used in the Recolorway demo — correct because
+        // remap output pixels are byte-identical to
+        // packOklchBufferToUint32(...) for opaque inputs.
+        if (simDisplay) {
+            for (let k = 0; k < n; k++) {
+                const off = k * 3;
+                _cvdScratch3[0] = lchBuf[off];
+                _cvdScratch3[1] = lchBuf[off + 1];
+                _cvdScratch3[2] = lchBuf[off + 2];
+                _cvdSubReal[k] = packOklchBufferToUint32(_cvdScratch3, 0, 1);
+                simulateOklch(_cvdScratch3[0], _cvdScratch3[1], _cvdScratch3[2], mode, _cvdScratch3);
+                _cvdSubSim[k] = packOklchBufferToUint32(_cvdScratch3, 0, 1);
+            }
+            const outArr = cell.u32;
+            for (let p = 0; p < px; p++) {
+                const v = outArr[p];
+                for (let k = 0; k < n; k++) {
+                    if (v === _cvdSubReal[k]) { outArr[p] = _cvdSubSim[k]; break; }
+                }
+            }
+        }
+
+        cell.ctx.putImageData(cell.img, 0, 0);
+
+        // Paint the swatch strip. For CVD mode, show the simulated swatch
+        // colors (matches the recolor preview). Uses persistent
+        // _swatchScratch — no `{l, c, h}` literals per swatch.
+        for (let k = 0; k < MAX_PALETTE_K; k++) {
+            const sw = cell.swatches[k];
+            if (k < n) {
+                const c = palette[k];
+                let displayColor;
+                if (simDisplay) {
+                    simulateOklch(c.l, c.c, c.h, mode, _cvdScratch3);
+                    _swatchScratch.l = _cvdScratch3[0];
+                    _swatchScratch.c = _cvdScratch3[1];
+                    _swatchScratch.h = _cvdScratch3[2];
+                    displayColor = _swatchScratch;
+                } else {
+                    displayColor = c;
+                }
+                sw.style.background = toHex(displayColor);
+                sw.style.display = '';
+            } else {
+                sw.style.display = 'none';
+            }
+        }
+
+        // CVD collision indicator on the cell frame.
+        let warnCount = 0;
+        if (warns) {
+            for (let w = 0; w < warns.length; w++) {
+                if (warns[w].i === vi || warns[w].j === vi) warnCount++;
+            }
+        }
+        cell.cell.classList.toggle('warn', warnCount > 0);
+        cell.label.textContent = warnCount > 0
+            ? 'variant ' + (vi + 1) + ' · ⚠ CVD ×' + warnCount
+            : 'variant ' + (vi + 1);
+    }
+});
+
+// Slider labels for Scene 03
+effect(() => { $vK.textContent = paletteK(); });
+effect(() => { $vCwSeed.textContent = colorwaySeed(); });
+
+// Collection motif-picker highlight
+effect(() => {
+    const n = currentMotifName();
+    for (let i = 0; i < _collectionMotifBtns.length; i++) {
+        _collectionMotifBtns[i].classList.toggle('primary', _collectionMotifBtns[i].dataset.motif === n);
+    }
+});
+
+// Collection layout-picker highlight
+effect(() => {
+    const l = collectionLayout();
+    for (let i = 0; i < _collectionLayoutBtns.length; i++) {
+        _collectionLayoutBtns[i].classList.toggle('primary', _collectionLayoutBtns[i].dataset.layout === l);
+    }
+});
+
+
+// ─── Scene 04 effects — chart redraws driven by version signals ──────
+effect(() => { benchVersionA(); drawPanelA(); });
+effect(() => { benchVersionB(); drawPanelB(); });
+effect(() => { benchVersionC(); drawPanelC(); });
+effect(() => { benchVersionD(); drawPanelD(); });
+
+// Progress bar
+effect(() => {
+    $benchProgress.style.width = (benchProgress() * 100) + '%';
+});
+
+// Iterations label
+effect(() => { $vIters.textContent = benchIterations(); });
+
+// ─── Event wiring ────────────────────────────────────────────────────
+// Motif picker (delegated)
+$motifPicker.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-motif]');
+    if (!btn) return;
+    currentMotifName.set(btn.dataset.motif);
+});
+
+// Layout picker (delegated)
+$layoutPicker.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-layout]');
+    if (!btn) return;
+    currentLayout.set(btn.dataset.layout);
+});
+
+// Sliders (each is a single input — bind directly)
+$inTilesX.addEventListener('input', e => tilesX.set(+e.target.value));
+$inTilesY.addEventListener('input', e => tilesY.set(+e.target.value));
+$inOffset.addEventListener('input', e => offsetFrac.set(+e.target.value / 100));
+$inSeed.addEventListener('input',   e => scatterSeed.set(+e.target.value));
+
+// Persistent scratch for rotation click handler — one Int32Array(4),
+// filled in place per click. The signal .set() takes a slice so the
+// downstream reference identity changes (otherwise Object.is equality
+// short-circuits notification).
+const _rotClickBuf = new Int32Array(4);
+
+// Scatter rotation chips (delegated + toggle aria-pressed)
+$inRotations.addEventListener('click', e => {
+    const chip = e.target.closest('.chip');
+    if (!chip || chip.disabled) return;
+    const pressed = chip.getAttribute('aria-pressed') === 'true';
+    chip.setAttribute('aria-pressed', pressed ? 'false' : 'true');
+    // Collect currently-pressed rotations into the persistent buffer.
+    // Uses _rotChips (cached at boot) — no querySelectorAll allocation.
+    let count = 0;
+    for (let i = 0; i < _rotChips.length; i++) {
+        const c = _rotChips[i];
+        if (c.getAttribute('aria-pressed') === 'true') {
+            _rotClickBuf[count++] = +c.dataset.rot;
+        }
+    }
+    if (count === 0) _rotClickBuf[count++] = 0;
+    // One small Int32Array.slice() — needed so the signal detects the
+    // reference change (lite-signal uses Object.is by default).
+    scatterRotations.set(_rotClickBuf.slice(0, count));
+});
+
+$inFlipH.addEventListener('change', e => scatterFlipH.set(e.target.checked));
+$inFlipV.addEventListener('change', e => scatterFlipV.set(e.target.checked));
+
+// ─── Scene 02 handlers ───────────────────────────────────────────────
+$doctorMotifPicker.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-motif]');
+    if (!btn) return;
+    currentMotifName.set(btn.dataset.motif);
+});
+$inBand.addEventListener('input', e => bandFrac.set(+e.target.value / 100));
+
+// ─── Scene 03 handlers ───────────────────────────────────────────────
+$collectionMotifPicker.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-motif]');
+    if (!btn) return;
+    currentMotifName.set(btn.dataset.motif);
+});
+$collectionLayoutPicker.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-layout]');
+    if (!btn) return;
+    collectionLayout.set(btn.dataset.layout);
+});
+$inK.addEventListener('input', e => paletteK.set(+e.target.value));
+$inCwSeed.addEventListener('input', e => colorwaySeed.set(+e.target.value));
+$inCvd.addEventListener('change', e => cvdMode.set(e.target.value));
+
+// Export handlers — trigger a download of the combined palette across all
+// 6 variants. Palette concatenated with variant labels; hueforge's
+// toGimpPalette and toAseSwatch accept flat color arrays.
+function downloadText(filename, text, mime) {
+    const blob = new Blob([text], { type: mime });
+    const url  = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+$btnExportGpl.addEventListener('click', () => {
+    const variants = colorwayVariants();
+    if (!variants) return;
+    // Flatten to one color list annotated by variant.
+    const flat = [];
+    for (let i = 0; i < variants.length; i++) {
+        for (const c of variants[i]) flat.push(c);
+    }
+    const gpl = toGimpPalette(flat, { name: 'patternforge-collection' });
+    downloadText('patternforge-collection.gpl', gpl, 'text/plain');
+});
+$btnExportAse.addEventListener('click', () => {
+    const variants = colorwayVariants();
+    if (!variants) return;
+    const flat = [];
+    for (let i = 0; i < variants.length; i++) {
+        for (const c of variants[i]) flat.push(c);
+    }
+    const ase = toAseSwatch(flat, { name: 'patternforge-collection' });
+    // toAseSwatch returns text (per hueforge v1.2's swatch export design).
+    downloadText('patternforge-collection.ase', ase, 'application/octet-stream');
+});
+
+// ─── Scene 04 handlers ───────────────────────────────────────────────
+$inIters.addEventListener('input', e => benchIterations.set(+e.target.value));
+
+$benchRunBtn.addEventListener('click', async () => {
+    if (benchIsRunning.peek()) return;
+    benchIsRunning.set(true);
+    $benchRunBtn.disabled = true;
+    $benchStatus.textContent = 'Measuring…';
+    const iters = benchIterations.peek();
+
+    // Reset heap tracker
+    _benchHeapCount = 0;
+    const heapAvail = typeof performance.memory !== 'undefined';
+    const heapT0 = performance.now();
+    let heapTimer = null;
+    if (heapAvail) {
+        heapTimer = setInterval(() => {
+            if (_benchHeapCount < BENCH_HEAP_SAMPLES) {
+                _benchHeapSamples[_benchHeapCount++] = performance.memory.usedJSHeapSize;
+                benchVersionC.set(benchVersionC.peek() + 1);
+            }
+        }, 20);
+    }
+
+    // Fresh throughput sweep (Panel B) each run
+    _benchSweepData = measureThroughputSweep();
+    benchVersionB.set(benchVersionB.peek() + 1);
+    benchProgress.set(0.1);
+    await new Promise(r => setTimeout(r, 0));
+
+    // Frame-time per layout (Panel A)
+    for (let i = 0; i < BENCH_LAYOUTS.length; i++) {
+        const layout = BENCH_LAYOUTS[i];
+        $benchLiveLayout.textContent = layout;
+        const result = measureLayout(layout, iters);
+        _benchResults.set(layout, result);
+        $benchLiveP50.textContent = result.p50.toFixed(3) + ' ms';
+        $benchLiveP99.textContent = result.p99.toFixed(3) + ' ms';
+        benchVersionA.set(benchVersionA.peek() + 1);
+        benchProgress.set(0.1 + 0.7 * ((i + 1) / BENCH_LAYOUTS.length));
+        await new Promise(r => setTimeout(r, 8));   // yield to paint
+    }
+
+    // Panel D — vs naïve
+    $benchLiveLayout.textContent = 'vs naïve';
+    _benchVsNaiveData = measureVsNaive(iters);
+    benchVersionD.set(benchVersionD.peek() + 1);
+    benchProgress.set(0.95);
+    await new Promise(r => setTimeout(r, 8));
+
+    // Finalize heap
+    if (heapTimer) clearInterval(heapTimer);
+    if (heapAvail && _benchHeapCount >= 2) {
+        const heapDelta = _benchHeapSamples[_benchHeapCount - 1] - _benchHeapSamples[0];
+        $benchLiveHeap.textContent = (heapDelta / 1024).toFixed(1) + ' KB';
+    } else {
+        $benchLiveHeap.textContent = heapAvail ? '~0 KB' : 'n/a';
+    }
+    benchVersionC.set(benchVersionC.peek() + 1);
+
+    benchProgress.set(1);
+    benchIsRunning.set(false);
+    $benchRunBtn.disabled = false;
+    $benchStatus.textContent = 'Bench complete — ' + iters + ' iters × ' + BENCH_LAYOUTS.length +
+        ' layouts + throughput sweep + vs-naïve.';
+});
+
+// ─── Tab switching ────────────────────────────────────────────────────
+document.querySelector('nav.tabs').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-tab]');
+    if (!btn) return;
+    for (let i = 0; i < _tabBtns.length; i++) {
+        _tabBtns[i].setAttribute('aria-current', _tabBtns[i] === btn ? 'true' : 'false');
+    }
+    const key = btn.dataset.tab;
+    for (let i = 0; i < _scenes.length; i++) {
+        _scenes[i].toggleAttribute('data-active', _scenes[i].dataset.scene === key);
+    }
+});
+// The initial frame paints automatically — each effect ran once at
+// registration and by that time _motifs and the legend chips existed.
+
+</script>
+</body>
+</html>

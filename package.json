@@ -1,0 +1,73 @@
+{
+  "name": "@zakkster/lite-patternforge",
+  "version": "1.0.0",
+  "description": "Zero-GC seamless-repeat pattern kernel. Grid, halfdrop, brick, mirror, and deterministic scatter layouts + motif seam-blend + audit. Composes with lite-hueforge, lite-color-engine/remap, lite-gradient-studio.",
+  "author": "Zahary Shinikchiev <shinikchiev@yahoo.com>",
+  "license": "MIT",
+  "type": "module",
+  "main": "./Patternforge.js",
+  "module": "./Patternforge.js",
+  "types": "./Patternforge.d.ts",
+  "exports": {
+    ".": {
+      "types": "./Patternforge.d.ts",
+      "node": "./Patternforge.js",
+      "import": "./Patternforge.js",
+      "default": "./Patternforge.js"
+    }
+  },
+  "files": [
+    "Patternforge.js",
+    "Patternforge.d.ts",
+    "README.md",
+    "llms.txt",
+    "LICENSE.txt",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test --test-reporter=spec",
+    "test:gc": "node --expose-gc --test --test-reporter=spec",
+    "test:coverage": "c8 node --test --test-reporter=spec",
+    "bench": "node --expose-gc bench/benchmark.mjs",
+    "verify": "npm test && npm run test:gc"
+  },
+  "keywords": [
+    "pattern",
+    "seamless-repeat",
+    "textile",
+    "surface-design",
+    "tile",
+    "halfdrop",
+    "brick",
+    "mirror",
+    "kaleidoscope",
+    "scatter",
+    "zero-gc",
+    "zero-allocation",
+    "canvas",
+    "imagedata",
+    "uint32",
+    "rgba",
+    "zakkster"
+  ],
+  "homepage": "https://github.com/PeshoVurtoleta/lite-patternforge#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://gitlab.com/zakkster/lite-patternforge.git"
+  },
+  "bugs": {
+    "url": "https://github.com/PeshoVurtoleta/lite-patternforge/issues",
+    "email": "shinikchiev@yahoo.com"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/PeshoVurtoleta"
+  },
+  "sideEffects": false,
+  "devDependencies": {
+    "c8": "^11.0.0"
+  }
+}
